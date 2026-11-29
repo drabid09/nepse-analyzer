@@ -1,0 +1,48 @@
+name: Fill missing days (by hand)
+
+# Fills trading days that are missing from daily_prices from NEPSE's own history
+# (about one year back, no opening price), then re-judges the bonus and right
+# adjustments that the hole produced. Safe to repeat: existing rows are never
+# overwritten. Refuses to run during the session (10:15-15:15 Nepal time).
+#
+# First use: 5 Oct 2026, a trading day absent from the history dataset.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: "Trading days to fill, comma-separated (YYYY-MM-DD)"
+        default: "2026-10-05"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest-writes
+  cancel-in-progress: false
+
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Kathmandu
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: scripts/ingest/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r scripts/ingest/requirements.txt
+
+      - name: Fill the days
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          FILL_DATES: ${{ github.event.inputs.dates }}
+        run: python scripts/ingest/fill_days.py
