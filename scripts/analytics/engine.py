@@ -14,6 +14,7 @@ convention) and has zero volume that day.
 from __future__ import annotations
 
 import math
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -21,7 +22,9 @@ import pandas as pd
 TRADING_DAYS = 240            # NEPSE trades Monday to Friday, about 240 days a year
 HORIZONS = {"1W": 5, "1M": 21, "3M": 63}
 BAND = 0.80                   # forecasts are 80% ranges: 1 in 5 outcomes should fall outside
-CIRCUIT = 0.10                # NEPSE's daily price limit for listed shares
+CIRCUIT = 0.15                # NEPSE's daily price limit for listed shares since 20 Apr 2026
+CIRCUIT_BEFORE = 0.10         # the limit until 17 Apr 2026
+CIRCUIT_FROM = date(2026, 4, 20)  # first trading day under the 15% limit
 
 MIN_HISTORY = 120             # trading days of history before a company gets a signal
 MAX_DAYS_SINCE_TRADE = 10     # older last trade: too illiquid for a call
@@ -266,10 +269,23 @@ def model_mids(log_close: np.ndarray, sma50: float, h: int) -> dict[str, float]:
     return mids
 
 
+def circuit_limit(day: date | None = None) -> float:
+    """NEPSE's daily price limit for a listed share on a given day.
+
+    10% until 17 Apr 2026; 15% from Monday 20 Apr 2026, when the amended Securities
+    Trading Regulations took effect (NEPSE notice reported by ShareSansar, 20 Apr 2026).
+    Rules dated before the change keep their day's limit, so the backtest and the checks
+    judge each day by the limit that applied to it."""
+    if day is None:
+        return CIRCUIT
+    return CIRCUIT if day >= CIRCUIT_FROM else CIRCUIT_BEFORE
+
+
 def price_range(log_close: np.ndarray, sma50: float, h: int, weights: dict[str, float] | None = None,
-                widen: float = 1.0) -> dict | None:
+                widen: float = 1.0, limit: float | None = None) -> dict | None:
     """Ensemble 80% range after h trading days, in price terms.
-    Returns None when there is not enough history."""
+    Returns None when there is not enough history. `limit` is the daily price limit
+    that caps the range (today's unless given)."""
     lo_q, hi_q, scale = _quantiles(log_close, h)
     if math.isnan(lo_q):
         return None
@@ -280,7 +296,8 @@ def price_range(log_close: np.ndarray, sma50: float, h: int, weights: dict[str, 
     lo = mid + lo_q * scale * widen
     hi = mid + hi_q * scale * widen
     last = log_close[-1]
-    floor, cap = last + h * math.log(1 - CIRCUIT), last + h * math.log(1 + CIRCUIT)
+    limit = CIRCUIT if limit is None else limit
+    floor, cap = last + h * math.log(1 - limit), last + h * math.log(1 + limit)
     return {
         "mid": math.exp(min(max(mid, floor), cap)),
         "low": math.exp(min(max(lo, floor), cap)),

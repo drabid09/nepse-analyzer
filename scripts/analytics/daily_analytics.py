@@ -4,7 +4,7 @@
 Runs after the end-of-day job. For the latest final trading day it:
 
   1. checks the data (is the day final and complete, does every price respect
-     NEPSE's 10% daily limit, are open/high/low/close in order, does an
+     NEPSE's daily limit (10% until 17 Apr 2026, 15% since), are open/high/low/close in order, does an
      independent source agree on the closing prices, is any bonus or right
      adjustment still unconfirmed) and records each failure in quality_issues;
   2. computes, for every tradable equity, the indicators, score, call
@@ -39,7 +39,7 @@ from common import JobError, JobRun, Supabase, now_npt, run, started_by_hand, wr
 MODEL_VERSION = "rules-v1"
 HISTORY_DAYS = 1100           # calendar days of prices loaded (about 3 years of trading)
 CHUNK = 40                    # companies per series request
-CIRCUIT_TOLERANCE = 0.105     # 10% limit plus rounding to the Rs 0.10 tick
+CIRCUIT_ROUNDING = 0.005      # added to the day's limit (engine.circuit_limit) for rounding to the Rs 0.10 tick
 
 
 # ---------------------------------------------------------------- loading
@@ -117,6 +117,7 @@ def check_data(db: Supabase, trade_date: date, companies: list[dict], issues: Is
     if eod and eod[0]["status"] not in ("ok",):
         issues.add("eod_status", "warning", f"End-of-day run for {day} was '{eod[0]['status']}': {eod[0]['message']}")
 
+    limit = engine.circuit_limit(trade_date)
     sources = {}
     for r in rows:
         sources[r["source"]] = sources.get(r["source"], 0) + 1
@@ -124,9 +125,10 @@ def check_data(db: Supabase, trade_date: date, companies: list[dict], issues: Is
         if cid not in ids:
             continue
         close, prev = float(r["close"]), (float(r["prev_close"]) if r["prev_close"] else None)
-        if prev and abs(close / prev - 1) > CIRCUIT_TOLERANCE:
+        if prev and abs(close / prev - 1) > limit + CIRCUIT_ROUNDING:
             issues.add("circuit_limit", "error",
-                       f"{symbol_of[cid]}: close {close:.2f} is {100 * (close / prev - 1):+.1f}% from the previous close {prev:.2f}, beyond NEPSE's 10% daily limit", cid)
+                       f"{symbol_of[cid]}: close {close:.2f} is {100 * (close / prev - 1):+.1f}% from the previous close {prev:.2f}, "
+                       f"beyond NEPSE's {limit:.0%} daily limit", cid)
         prices = [float(r[k]) for k in ("open", "close") if r[k] is not None]
         if r["high"] is not None and r["low"] is not None and prices:
             if not float(r["low"]) - 0.01 <= min(prices) <= max(prices) <= float(r["high"]) + 0.01:
@@ -368,7 +370,7 @@ def analyse(db: Supabase, trade_date: date, issues: Issues) -> dict:
         sma50 = float(ind["sma50"].at[stamp, cid]) if not pd.isna(ind["sma50"].at[stamp, cid]) else 0.0
         for horizon, h in engine.HORIZONS.items():
             weights, widen, reliable, note = range_settings(cid, horizon, forecast_bt)
-            rng = engine.price_range(series, sma50, h, weights, widen)
+            rng = engine.price_range(series, sma50, h, weights, widen, limit=engine.circuit_limit(trade_date))
             if not rng:
                 continue
             low, mid, high = engine.tick(rng["low"]), engine.tick(rng["mid"]), engine.tick(rng["high"])

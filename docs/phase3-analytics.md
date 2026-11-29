@@ -27,7 +27,7 @@ The rules live in one file, `scripts/analytics/engine.py`, used by both the dail
 | Freshness | After 16:30 on a weekday, today should be final unless it is a recorded holiday | Market-wide error: no new signals, the dashboard shows "stale" |
 | Row count | Prices stored for the day against NEPSE's number of traded securities | Warning |
 | End-of-day status | The end-of-day run finished only partly (for example without a floorsheet) | Warning |
-| 10% daily limit | A close more than 10.5% from NEPSE's previous close (NEPSE's circuit breaker is 10%) | That company: no call |
+| Daily price limit | A close further from NEPSE's previous close than the day's limit plus 0.5% for tick rounding. The limit is dated: 10% until 17 Apr 2026, 15% from 20 Apr 2026, when NEPSE's amended trading regulations took effect (`engine.circuit_limit`) | That company: no call |
 | Price order | Open or close outside the day's low-high range | That company: no call |
 | Pending adjustment | A possible bonus or right adjustment not yet confirmed | That company: no call until reviewed |
 | Independent source | Every close compared with Sharesansar's page for the same day (one request). Both start from NEPSE, so a difference means a fault in our pipeline | That company: no call; more than 10% different is a market-wide error |
@@ -52,7 +52,7 @@ All on prices adjusted for bonus and right shares, only for tradable equities (d
 For 1 week, 1 month and 3 months ahead: an 80% range (1 in 5 outcomes should fall outside) and a middle estimate. Never a single promised price.
 
 - Three models: no change (random walk), damped recent trend, and drift back toward the 50-day average.
-- The range width comes from the company's own history of moves over that horizon (last 2 years), scaled to current volatility, and capped by NEPSE's 10% daily limit.
+- The range width comes from the company's own history of moves over that horizon (last 2 years), scaled to current volatility, and capped by NEPSE's daily price limit for that day (10% until 17 Apr 2026, 15% since).
 - The middle estimate weights the three models by their backtest accuracy for that company, and the range is widened or narrowed by how often it held in the backtest.
 - `reliable = true` only when the backtest has at least 20 past forecasts for that company and horizon, the range held 70 to 90% of the time, and the middle estimate was no worse than "no change".
 - Every published range is scored once its date passes (`actual_close`, corrected for any bonus in between), so the website can show a live track record, not only a backtest.
