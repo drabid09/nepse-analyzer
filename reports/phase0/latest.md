@@ -1,7 +1,7 @@
 # Phase 0 source probe
 
-- Run at: 2026-12-02 00:13:19 UTC = 2026-12-02 05:58 NPT (Wednesday)
-- Ran from: AS8075 Microsoft Corporation in Des Moines, US (IP 135.233.101.53)
+- Run at: 2026-12-02 05:41:21 UTC = 2026-12-02 11:26 NPT (Wednesday)
+- Ran from: AS8075 Microsoft Corporation in Boydton, US (IP 172.210.151.25)
 - Trigger: schedule
 
 Every value below was returned by the source during this run.
@@ -9,30 +9,30 @@ Every value below was returned by the source during this run.
 ## nepalstock.com (NEPSE website API)
 
 - TLS certificate verifies with a standard client: **yes** 
-- Homepage reachable: **yes**, status 200, 1.61s, block signals: none
+- Homepage reachable: **yes**, status 200, 1.0s, block signals: none
 - robots.txt is a real rules file: NO
 - API without a token: status 401 (<html><head><title>Error</title></head><body>WARNING: UNAUTHORIZED ACCESS</body></html>)
 - Library used TLS verification: yes
 - Requests sent: 28, HTTP statuses: {'200': 28}
-- Burst of 10 quick calls: {'succeeded': 10, 'slowest_seconds': 0.26, 'errors': []}
+- Burst of 10 quick calls: {'succeeded': 10, 'slowest_seconds': 0.32, 'errors': []}
 
 | Call | OK | Seconds | Rows | Notes |
 |---|---|---|---|---|
-| market_status | yes | 1.81 |  | {"isOpen": "CLOSE", "asOf": "2026-12-01T15:00:00", "id": 80} |
-| nepse_index | yes | 0.26 | 4 |  |
+| market_status | yes | 1.25 |  | {"isOpen": "OPEN", "asOf": "2026-12-02T11:24:59.520075", "id": 80} |
+| nepse_index | yes | 0.25 | 4 |  |
 | sub_indices | yes | 0.26 | 13 |  |
-| market_summary | yes | 0.26 | 6 |  |
-| company_list | yes | 0.53 | 653 |  |
-| security_list | yes | 0.52 | 574 |  |
-| price_volume_today | yes | 0.27 | 278 |  |
-| live_market | yes | 0.26 | 0 |  |
-| top_gainers | yes | 0.26 | 196 |  |
-| index_intraday_graph | yes | 0.52 | 611 |  |
-| history_NABIL | yes | 0.78 |  | 2025-12-01 to 2026-11-30; paging {'totalElements': 228, 'totalPages': 1, 'size': 500, 'number': 0, 'last': True} |
-| history_ACLBSL | yes | 0.27 |  | 2025-12-01 to 2026-11-30; paging {'totalElements': 228, 'totalPages': 1, 'size': 500, 'number': 0, 'last': True} |
-| intraday_ticks_NABIL | yes | 0.27 | 141 |  |
-| company_details_NABIL | yes | 0.29 |  | {"securityDailyTradeDto": {"securityId": "131", "openPrice": 573.0, "highPrice": 573.0, "lowPrice": 555.6, "totalTradeQuantity": 29098, "totalTrades": 303, "las ...[truncated] |
-| floorsheet_first_page | yes | 0.29 |  | paging {'totalElements': 44840, 'totalPages': 2242} |
+| market_summary | yes | 0.25 | 4 |  |
+| company_list | yes | 0.51 | 653 |  |
+| security_list | yes | 0.5 | 574 |  |
+| price_volume_today | yes | 0.26 | 230 |  |
+| live_market | yes | 0.51 | 261 |  |
+| top_gainers | yes | 0.25 | 117 |  |
+| index_intraday_graph | yes | 0.5 | 61 |  |
+| history_NABIL | yes | 0.74 |  | 2025-12-02 to 2026-12-01; paging {'totalElements': 228, 'totalPages': 1, 'size': 500, 'number': 0, 'last': True} |
+| history_ACLBSL | yes | 0.25 |  | 2025-12-02 to 2026-12-01; paging {'totalElements': 228, 'totalPages': 1, 'size': 500, 'number': 0, 'last': True} |
+| intraday_ticks_NABIL | yes | 0.26 | 14 |  |
+| company_details_NABIL | yes | 0.28 |  | {"securityDailyTradeDto": {"securityId": "131", "openPrice": 556.0, "highPrice": 560.0, "lowPrice": 555.0, "totalTradeQuantity": 2137, "totalTrades": 25, "lastT ...[truncated] |
+| floorsheet_first_page | yes | 0.26 |  | paging {'totalElements': 3387, 'totalPages': 170} |
 
 ## Open history dataset (Aabishkar2/nepse-data on GitHub)
 
@@ -44,14 +44,14 @@ Every value below was returned by the source during this run.
 
 | Site | Page | Reachable | Status | Seconds | Needed browser UA | Block signals | Detail |
 |---|---|---|---|---|---|---|---|
-| Sharesansar | robots.txt | yes | 200 | 0.18 | no | none | User-agent: * Disallow:  |
-| Sharesansar | today-share-price | yes | 200 | 3.68 | no | none | 351 rows; Search Watch Video As of : 2026-12-01 S.No Symbol Conf. Open High Low Close LTP Close - LTP Close - LTP % VWA; ACLBSL ['1', 'ACLBSL', '34.23', '721.00', '741.00', '701.10', '721.00', '721.00', '0.00', '0.00', '717.79', '1,125.00'] |
-| Merolagani | robots.txt | yes | 200 | 1.16 | no | none | real rules file: NO |
-| Merolagani | LatestMarket.aspx | yes | 200 | 3.8 | no | none | 395 rows; Losers Live Trading As of 2026/12/01 15:00:00 Go to your Watchlist &rarr; Symbol LTP % Change Open High Low Qt |
-| NepseAlpha | robots.txt | yes | 200 | 0.07 | no | none |  |
-| NepseAlpha | homepage | yes | 200 | 1.8 | no | none |  |
-| yonepse | /data/market_status.json | yes | 404 | 0.26 | no | none |  items; last-modified None |
-| yonepse | /data/nepse_data.json | yes | 200 | 0.11 | no | none | 350 items; last-modified Tue, 10 Nov 2026 07:21:36 GMT |
-| yonepse | /data/upcoming_ipo.json | yes | 404 | 0.13 | no | none |  items; last-modified None |
+| Sharesansar | robots.txt | yes | 200 | 0.04 | no | none | User-agent: * Disallow:  |
+| Sharesansar | today-share-price | yes | 200 | 1.35 | no | none | 351 rows; Search Watch Video As of : 2026-12-01 S.No Symbol Conf. Open High Low Close LTP Close - LTP Close - LTP % VWA; ACLBSL ['1', 'ACLBSL', '34.23', '721.00', '741.00', '701.10', '721.00', '721.00', '0.00', '0.00', '717.79', '1,125.00'] |
+| Merolagani | robots.txt | yes | 200 | 1.02 | no | none | real rules file: NO |
+| Merolagani | LatestMarket.aspx | yes | 200 | 3.6 | no | none | 306 rows; Losers Live Trading As of 2026/12/02 11:24:00 Go to your Watchlist &rarr; Symbol LTP % Change Open High Low Qt |
+| NepseAlpha | robots.txt | yes | 200 | 0.04 | no | none |  |
+| NepseAlpha | homepage | yes | 200 | 0.64 | no | none |  |
+| yonepse | /data/market_status.json | yes | 404 | 0.09 | no | none |  items; last-modified None |
+| yonepse | /data/nepse_data.json | yes | 200 | 0.03 | no | none | 350 items; last-modified Tue, 10 Nov 2026 07:21:36 GMT |
+| yonepse | /data/upcoming_ipo.json | yes | 404 | 0.08 | no | none |  items; last-modified None |
 
 Full detail: `reports/phase0/latest.json`.
