@@ -1,11 +1,11 @@
 {
-  "run_at_utc": "2026-12-03 05:30:42",
-  "run_at_npt": "2026-12-03 11:15 NPT (Thursday)",
+  "run_at_utc": "2026-12-03 10:07:49",
+  "run_at_npt": "2026-12-03 15:52 NPT (Thursday)",
   "trigger": "schedule",
   "runner": {
-    "github_runner": "GitHub Actions 1000001200",
+    "github_runner": "GitHub Actions 1000001258",
     "runner_os": "Linux",
-    "ip": "172.174.191.5",
+    "ip": "172.174.191.11",
     "city": "Dulles Town Center",
     "region": "Virginia",
     "country": "US",
@@ -39,7 +39,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 1.73,
+        "seconds": 1.55,
         "final_url": "https://www.nepalstock.com/",
         "bytes": 2830,
         "content_type": "text/html",
@@ -53,7 +53,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 1.07,
+        "seconds": 1.55,
         "final_url": "https://www.nepalstock.com/robots.txt",
         "bytes": 2830,
         "content_type": "text/html",
@@ -69,7 +69,7 @@
         "user_agent": "browser",
         "reachable": true,
         "status": 401,
-        "seconds": 1.51,
+        "seconds": 1.6,
         "final_url": "https://www.nepalstock.com/api/nots/nepse-data/market-open",
         "bytes": 87,
         "content_type": "text/html;charset=UTF-8",
@@ -84,7 +84,7 @@
         "calls": {
           "market_status": {
             "ok": true,
-            "seconds": 1.91,
+            "seconds": 1.63,
             "requests": 2,
             "type": "dict",
             "fields": [
@@ -92,7 +92,7 @@
               "id",
               "isOpen"
             ],
-            "sample": "{\"isOpen\": \"OPEN\", \"asOf\": \"2026-12-03T11:13:59.852379\", \"id\": 80}"
+            "sample": "{\"isOpen\": \"CLOSE\", \"asOf\": \"2026-12-03T15:00:00\", \"id\": 80}"
           },
           "nepse_index": {
             "ok": true,
@@ -116,7 +116,7 @@
               "perChange",
               "previousClose"
             ],
-            "sample": "{\"id\": 63, \"auditId\": null, \"exchangeIndexId\": null, \"generatedTime\": \"2026-12-03T11:14:58.777\", \"index\": \"Sensitive Float Index\", \"close\": 164.0, \"high\": 164.3827, \"low\": 163.9461, \"previousClose\": 164.0004, \"change\": 0.06, \"perChange\": 0.03, \"fiftyTwoWeekHigh\": 173.41, \"fiftyTwoWeekLow\": 149.78, \"currentValue\": 164.06}"
+            "sample": "{\"id\": 57, \"auditId\": null, \"exchangeIndexId\": null, \"generatedTime\": \"2026-12-03T15:17:17.433\", \"index\": \"Sensitive Index\", \"close\": 482.36, \"high\": 483.3743, \"low\": 479.9743, \"previousClose\": 481.5757, \"change\": -0.78, \"perChange\": -0.16, \"fiftyTwoWeekHigh\": 507.0, \"fiftyTwoWeekLow\": 444.44, \"currentValue\": 481.57}"
           },
           "sub_indices": {
             "ok": true,
@@ -131,19 +131,19 @@
               "index",
               "perChange"
             ],
-            "sample": "{\"id\": 51, \"index\": \"Banking SubIndex\", \"change\": -0.55, \"perChange\": -0.03, \"currentValue\": 1628.0}"
+            "sample": "{\"id\": 64, \"index\": \"Microfinance Index\", \"change\": -25.33, \"perChange\": -0.58, \"currentValue\": 4292.54}"
           },
           "market_summary": {
             "ok": true,
             "seconds": 0.27,
             "requests": 1,
             "type": "list",
-            "count": 4,
+            "count": 6,
             "fields": [
               "detail",
               "value"
             ],
-            "sample": "{\"detail\": \"Total Turnover Rs:\", \"value\": 274800721.43}"
+            "sample": "{\"detail\": \"Total Turnover Rs:\", \"value\": 4346431093.32}"
           },
           "company_list": {
             "ok": true,
@@ -182,7 +182,7 @@
           },
           "security_list": {
             "ok": true,
-            "seconds": 0.55,
+            "seconds": 0.54,
             "requests": 1,
             "type": "list",
             "count": 574,
@@ -197,10 +197,10 @@
           },
           "price_volume_today": {
             "ok": true,
-            "seconds": 0.28,
+            "seconds": 0.29,
             "requests": 1,
             "type": "list",
-            "count": 191,
+            "count": 278,
             "fields": [
               "closePrice",
               "indexId",
@@ -212,39 +212,21 @@
               "symbol",
               "totalTradeQuantity"
             ],
-            "sample": "{\"securityId\": \"2790\", \"securityName\": \"Aarambha Chautari Laghubitta Bittiya Sanstha Limited\", \"symbol\": \"ACLBSL\", \"indexId\": 58, \"totalTradeQuantity\": 143, \"lastTradedPrice\": 731.2, \"percentageChange\": -0.109289617, \"previousClose\": 732.0, \"closePrice\": null}",
+            "sample": "{\"securityId\": \"2790\", \"securityName\": \"Aarambha Chautari Laghubitta Bittiya Sanstha Limited\", \"symbol\": \"ACLBSL\", \"indexId\": 58, \"totalTradeQuantity\": 2437, \"lastTradedPrice\": 740.0, \"percentageChange\": 1.092896175, \"previousClose\": 732.0, \"closePrice\": 740.0}",
             "sample_rows": {
-              "NABIL": "{\"securityId\": \"131\", \"securityName\": \"Nabil Bank Limited\", \"symbol\": \"NABIL\", \"indexId\": 58, \"totalTradeQuantity\": 938, \"lastTradedPrice\": 554.0, \"percentageChange\": -0.18018018, \"previousClose\": 555.0, \"closePrice\": null}",
-              "ACLBSL": "{\"securityId\": \"2790\", \"securityName\": \"Aarambha Chautari Laghubitta Bittiya Sanstha Limited\", \"symbol\": \"ACLBSL\", \"indexId\": 58, \"totalTradeQuantity\": 143, \"lastTradedPrice\": 731.2, \"percentageChange\": -0.109289617, \"previousClose\": 732.0, \"closePrice\": null}"
+              "NABIL": "{\"securityId\": \"131\", \"securityName\": \"Nabil Bank Limited\", \"symbol\": \"NABIL\", \"indexId\": 58, \"totalTradeQuantity\": 32375, \"lastTradedPrice\": 556.5, \"percentageChange\": 0.27027027, \"previousClose\": 555.0, \"closePrice\": 556.5}",
+              "ACLBSL": "{\"securityId\": \"2790\", \"securityName\": \"Aarambha Chautari Laghubitta Bittiya Sanstha Limited\", \"symbol\": \"ACLBSL\", \"indexId\": 58, \"totalTradeQuantity\": 2437, \"lastTradedPrice\": 740.0, \"percentageChange\": 1.092896175, \"previousClose\": 732.0, \"closePrice\": 740.0}"
             }
           },
           "live_market": {
             "ok": true,
-            "seconds": 0.55,
+            "seconds": 0.27,
             "requests": 1,
             "type": "list",
-            "count": 205,
-            "fields": [
-              "averageTradedPrice",
-              "highPrice",
-              "indexId",
-              "lastTradedPrice",
-              "lastTradedVolume",
-              "lastUpdatedDateTime",
-              "lowPrice",
-              "openPrice",
-              "percentageChange",
-              "previousClose",
-              "securityId",
-              "securityName",
-              "symbol",
-              "totalTradeQuantity",
-              "totalTradeValue"
-            ],
-            "sample": "{\"securityId\": \"9306\", \"securityName\": \"Reliance Spinning Mills Limited\", \"symbol\": \"RSML\", \"indexId\": 58, \"openPrice\": 2801.0, \"highPrice\": 2885.0, \"lowPrice\": 2801.0, \"totalTradeQuantity\": 2110, \"totalTradeValue\": 6008830.0, \"lastTradedPrice\": 2842.0, \"percentageChange\": 0.14, \"lastUpdatedDateTime\": \"2026-12-03 11:14:59.633377\", \"lastTradedVolume\": 10, \"previousClose\": 2838.0, \"averageTradedPrice\": 2847.79}",
+            "count": 0,
             "sample_rows": {
-              "NABIL": "{\"securityId\": \"131\", \"securityName\": \"Nabil Bank Limited\", \"symbol\": \"NABIL\", \"indexId\": 58, \"openPrice\": 555.0, \"highPrice\": 555.0, \"lowPrice\": 554.0, \"totalTradeQuantity\": 938, \"totalTradeValue\": 520480.0, \"lastTradedPrice\": 554.0, \"percentageChange\": -0.18, \"lastUpdatedDateTime\": \"2026-12-03 11:14:18.906931\", \"lastTradedVolume\": 50, \"previousClose\": 555.0, \"averageTradedPrice\": 554.88}",
-              "ACLBSL": "{\"securityId\": \"2790\", \"securityName\": \"Aarambha Chautari Laghubitta Bittiya Sanstha Limited\", \"symbol\": \"ACLBSL\", \"indexId\": 58, \"openPrice\": 739.0, \"highPrice\": 739.0, \"lowPrice\": 731.2, \"totalTradeQuantity\": 143, \"totalTradeValue\": 104719.6, \"lastTradedPrice\": 731.2, \"percentageChange\": -0.11, \"lastUpdatedDateTime\": \"2026-12-03 11:05:54.94173\", \"lastTradedVolume\": 13, \"previousClose\": 732.0, \"averageTradedPrice\": 732.3}"
+              "NABIL": "null",
+              "ACLBSL": "null"
             }
           },
           "top_gainers": {
@@ -252,7 +234,7 @@
             "seconds": 0.27,
             "requests": 1,
             "type": "list",
-            "count": 73,
+            "count": 104,
             "fields": [
               "cp",
               "ltp",
@@ -262,21 +244,21 @@
               "securityName",
               "symbol"
             ],
-            "sample": "{\"symbol\": \"SABBL\", \"ltp\": 813.0, \"cp\": null, \"pointChange\": 38.0, \"percentageChange\": 4.9, \"securityName\": \"Salapa Bikas Bank Limited\", \"securityId\": 9305}"
+            "sample": "{\"symbol\": \"SINDU\", \"ltp\": 440.0, \"cp\": 440.0, \"pointChange\": 32.0, \"percentageChange\": 7.84, \"securityName\": \"Sindhu Bikash Bank Ltd\", \"securityId\": 561}"
           },
           "index_intraday_graph": {
             "ok": true,
             "seconds": 0.54,
             "requests": 2,
             "type": "list",
-            "count": 40,
+            "count": 542,
             "sample": "[1796274300, 2632.12]",
             "first_point": "[1796274300, 2632.12]",
-            "last_point": "[1796275740, 2630.2]"
+            "last_point": "[1796289240, 2625.9]"
           },
           "history_NABIL": {
             "ok": true,
-            "seconds": 0.84,
+            "seconds": 0.79,
             "requests": 2,
             "type": "dict",
             "fields": [
@@ -309,7 +291,7 @@
           },
           "history_ACLBSL": {
             "ok": true,
-            "seconds": 0.29,
+            "seconds": 0.27,
             "requests": 1,
             "type": "dict",
             "fields": [
@@ -345,7 +327,7 @@
             "seconds": 0.27,
             "requests": 1,
             "type": "list",
-            "count": 8,
+            "count": 99,
             "fields": [
               "contractQuantity",
               "contractRate",
@@ -355,7 +337,7 @@
           },
           "company_details_NABIL": {
             "ok": true,
-            "seconds": 0.3,
+            "seconds": 0.27,
             "requests": 1,
             "type": "dict",
             "fields": [
@@ -372,11 +354,11 @@
               "stockListedShares",
               "updatedDate"
             ],
-            "sample": "{\"securityDailyTradeDto\": {\"securityId\": \"131\", \"openPrice\": 555.0, \"highPrice\": 555.0, \"lowPrice\": 554.0, \"totalTradeQuantity\": 938, \"totalTrades\": 20, \"lastTradedPrice\": 554.0, \"previousClose\": 555.0, \"businessDate\": \"2026-12-03\", \"closePrice\": null, \"fiftyTwoWeekHigh\": 581.0, \"fiftyTwoWeekLow\": 485.0, \"lastUpdatedDateTime\": \"2026-12-03T11:14:18.906931\"}, \"security\": {\"id\": 131, \"symbol\": \"NABIL\", \"isin\": \"NPE025A00004\", \"permittedToTrade\": \"Y\", \"listingDate\": \"1985-11-24\", \"creditRating\": null, \"tickSize\": 0.1, \"instrumentType\": {\"id\": 1, \"code\": \"EQ\", \"description\": \"Equity\", \"activeStatus\": \"A\"}, \"capitalGainBaseDate\": \"2006-12-29\", \"faceValue\": 100.0, \"highRangeDPR\": null, \"issuerName\" ...[truncated]"
+            "sample": "{\"securityDailyTradeDto\": {\"securityId\": \"131\", \"openPrice\": 555.0, \"highPrice\": 565.0, \"lowPrice\": 553.0, \"totalTradeQuantity\": 32375, \"totalTrades\": 259, \"lastTradedPrice\": 556.5, \"previousClose\": 555.0, \"businessDate\": \"2026-12-03\", \"closePrice\": 556.5, \"fiftyTwoWeekHigh\": 581.0, \"fiftyTwoWeekLow\": 485.0, \"lastUpdatedDateTime\": \"2026-12-03T14:59:44.260885\"}, \"security\": {\"id\": 131, \"symbol\": \"NABIL\", \"isin\": \"NPE025A00004\", \"permittedToTrade\": \"Y\", \"listingDate\": \"1985-11-24\", \"creditRating\": null, \"tickSize\": 0.1, \"instrumentType\": {\"id\": 1, \"code\": \"EQ\", \"description\": \"Equity\", \"activeStatus\": \"A\"}, \"capitalGainBaseDate\": \"2006-12-29\", \"faceValue\": 100.0, \"highRangeDPR\": null, \"issuerN ...[truncated]"
           },
           "floorsheet_first_page": {
             "ok": true,
-            "seconds": 0.28,
+            "seconds": 0.29,
             "requests": 1,
             "type": "dict",
             "fields": [
@@ -385,16 +367,16 @@
               "totalQty",
               "totalTrades"
             ],
-            "sample": "{\"totalAmount\": 274800721.43, \"totalQty\": 517068.0, \"floorsheets\": {\"content\": [{\"contractId\": 2026120303000406, \"stockSymbol\": \"RSML\", \"buyerMemberId\": null, \"sellerMemberId\": null, \"contractQuantity\": 10, \"contractRate\": 2842.0, \"contractAmount\": 28420.0, \"businessDate\": \"2026-12-03\", \"tradeBookId\": 203246125, \"stockId\": 9306, \"buyerBrokerName\": null, \"sellerBrokerName\": null, \"tradeTime\": \"2026-12-03T11:14:59.633377\", \"securityName\": \"Reliance Spinning Mills Limited\"}, {\"contractId\": 2026120303000405, \"stockSymbol\": \"GBBL\", \"buyerMemberId\": null, \"sellerMemberId\": null, \"contractQuantity\": 35, \"contractRate\": 420.0, \"contractAmount\": 14700.0, \"businessDate\": \"2026-12-03\", \"tradeBookId\": 2 ...[truncated]",
+            "sample": "{\"totalAmount\": 4346431093.32, \"totalQty\": 11159465, \"floorsheets\": {\"content\": [{\"contractId\": 2026120303008500, \"stockSymbol\": \"LBBL\", \"buyerMemberId\": \"96\", \"sellerMemberId\": \"74\", \"contractQuantity\": 10, \"contractRate\": 542.0, \"contractAmount\": 5420.0, \"businessDate\": \"2026-12-03\", \"tradeBookId\": 203314549, \"stockId\": 358, \"buyerBrokerName\": \"Himalayan Securities Limited\", \"sellerBrokerName\": \"KALASH STOCK MARKET PVT. LTD.\", \"tradeTime\": \"2026-12-03T14:59:59.965982\", \"securityName\": \"Lumbini Bikas Bank Ltd.\"}, {\"contractId\": 2026120301010390, \"stockSymbol\": \"SBI\", \"buyerMemberId\": \"42\", \"sellerMemberId\": \"51\", \"contractQuantity\": 10, \"contractRate\": 435.0, \"contractAmount\": 4350.0, \"busi ...[truncated]",
             "paging": {
-              "totalElements": 1621,
-              "totalPages": 82
+              "totalElements": 35886,
+              "totalPages": 1795
             }
           }
         },
         "burst_10_calls": {
           "succeeded": 10,
-          "slowest_seconds": 0.27,
+          "slowest_seconds": 0.26,
           "errors": []
         },
         "request_total": 28,
@@ -411,7 +393,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 200,
-          "seconds": 0.09,
+          "seconds": 0.1,
           "final_url": "https://raw.githubusercontent.com/Aabishkar2/nepse-data/main/data/company-wise/NABIL.csv",
           "bytes": 223250,
           "content_type": "text/plain; charset=utf-8",
@@ -459,7 +441,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 200,
-          "seconds": 0.09,
+          "seconds": 0.13,
           "final_url": "https://raw.githubusercontent.com/Aabishkar2/nepse-data/main/data/company-wise/ACLBSL.csv",
           "bytes": 86284,
           "content_type": "text/plain; charset=utf-8",
@@ -508,7 +490,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 0.51,
+        "seconds": 0.34,
         "final_url": "https://api.github.com/repos/Aabishkar2/nepse-data/commits?per_page=1",
         "bytes": 3323,
         "content_type": "application/json; charset=utf-8",
@@ -517,7 +499,7 @@
         "rate_headers": {
           "x-ratelimit-limit": "5000",
           "x-ratelimit-remaining": "4999",
-          "x-ratelimit-reset": "1796279495"
+          "x-ratelimit-reset": "1796296122"
         },
         "block_signals": [],
         "date": "2026-12-02T11:22:54Z"
@@ -542,7 +524,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 0.05,
+        "seconds": 0.04,
         "final_url": "https://www.sharesansar.com/robots.txt",
         "bytes": 24,
         "content_type": "text/plain; charset=utf-8",
@@ -557,44 +539,44 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 1.91,
+        "seconds": 0.8,
         "final_url": "https://www.sharesansar.com/today-share-price",
-        "bytes": 773440,
+        "bytes": 750026,
         "content_type": "text/html; charset=utf-8",
         "server": "Apache/2.4.58 (Ubuntu)",
         "last_modified": null,
         "rate_headers": {},
         "block_signals": [],
-        "table_rows": 367,
-        "as_of_text": "Search Watch Video As of : 2026-12-02 S.No Symbol Conf. Open High Low Close LTP Close - LTP Close - LTP % VWA",
+        "table_rows": 353,
+        "as_of_text": "Search Watch Video As of : 2026-12-03 S.No Symbol Conf. Open High Low Close LTP Close - LTP Close - LTP % VWA",
         "sample_rows": {
           "NABIL": [
-            "179",
+            "173",
             "NABIL",
-            "27.26",
-            "556.00",
-            "560.00",
+            "-",
             "555.00",
-            "555.00",
-            "555.00",
+            "565.00",
+            "553.00",
+            "556.50",
+            "556.50",
             "0.00",
             "0.00",
-            "557.10",
-            "49,988.00"
+            "557.77",
+            "32,375.00"
           ],
           "ACLBSL": [
             "1",
             "ACLBSL",
-            "38.17",
-            "730.00",
+            "-",
+            "739.00",
+            "750.00",
+            "700.00",
             "740.00",
-            "720.00",
-            "732.00",
-            "732.00",
+            "740.00",
             "0.00",
             "0.00",
-            "726.89",
-            "1,989.00"
+            "735.36",
+            "2,437.00"
           ]
         },
         "form_actions": [],
@@ -619,7 +601,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 1.16,
+        "seconds": 1.14,
         "final_url": "https://merolagani.com/robots.txt",
         "bytes": 616,
         "content_type": "text/html; charset=utf-8",
@@ -634,16 +616,16 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 2.73,
+        "seconds": 4.22,
         "final_url": "https://merolagani.com/LatestMarket.aspx",
-        "bytes": 196108,
+        "bytes": 283863,
         "content_type": "text/html; charset=utf-8",
         "server": "Microsoft-IIS/10.0",
         "last_modified": null,
         "rate_headers": {},
         "block_signals": [],
-        "table_rows": 258,
-        "as_of_text": "Losers Live Trading As of 2026/12/03 11:14:00 Go to your Watchlist &rarr; Symbol LTP % Change Open High Low Qt"
+        "table_rows": 397,
+        "as_of_text": "Losers Live Trading As of 2026/12/03 15:00:00 Go to your Watchlist &rarr; Symbol LTP % Change Open High Low Qt"
       }
     },
     "nepsealpha": {
@@ -684,9 +666,9 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 1.13,
+        "seconds": 0.63,
         "final_url": "https://nepsealpha.com/",
-        "bytes": 222279,
+        "bytes": 182027,
         "content_type": "text/html; charset=utf-8",
         "server": "cloudflare",
         "last_modified": null,
@@ -702,7 +684,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 404,
-          "seconds": 0.05,
+          "seconds": 0.09,
           "final_url": "https://shubhamnpk.github.io/yonepse/data/market_status.json",
           "bytes": 9379,
           "content_type": "text/html; charset=utf-8",
@@ -716,7 +698,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 200,
-          "seconds": 0.01,
+          "seconds": 0.02,
           "final_url": "https://shubhamnpk.github.io/yonepse/data/nepse_data.json",
           "bytes": 142837,
           "content_type": "application/json; charset=utf-8",
@@ -748,7 +730,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 404,
-          "seconds": 0.03,
+          "seconds": 0.06,
           "final_url": "https://shubhamnpk.github.io/yonepse/data/upcoming_ipo.json",
           "bytes": 9379,
           "content_type": "text/html; charset=utf-8",
@@ -760,5 +742,5 @@
       }
     }
   },
-  "duration_seconds": 76.8
+  "duration_seconds": 76.0
 }
