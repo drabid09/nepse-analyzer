@@ -4,6 +4,7 @@ right answer is obvious (a steady riser, a steady faller, an illiquid stock)."""
 from __future__ import annotations
 
 import math
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -118,6 +119,25 @@ def test_trade_levels_are_in_order(market):
         assert close[cid] < lv["take_profit_low"][cid] < lv["take_profit_high"][cid]
         # The first target stays within reach: at most 4 ATR above the close.
         assert lv["take_profit_low"][cid] <= close[cid] + 4 * atr[cid] + 1e-9
+
+
+def test_the_daily_limit_is_dated():
+    """10% until 17 Apr 2026, 15% from 20 Apr 2026 (NEPSE's amended trading regulations)."""
+    assert engine.circuit_limit(date(2026, 4, 17)) == 0.10
+    assert engine.circuit_limit(date(2026, 4, 20)) == 0.15
+    assert engine.circuit_limit(date(2023, 1, 1)) == 0.10
+    assert engine.circuit_limit() == engine.CIRCUIT == 0.15
+
+
+def test_price_range_is_capped_by_the_limit_of_its_day(market):
+    h = engine.HORIZONS["1W"]
+    log_close = np.log(market["ind"]["close"][FLAT].to_numpy())
+    sma50 = float(market["ind"]["sma50"][FLAT].iloc[-1])
+    last = math.exp(log_close[-1])
+    old = engine.price_range(log_close, sma50, h, limit=0.10)
+    new = engine.price_range(log_close, sma50, h, limit=0.15)
+    assert old["low"] >= last * 0.9 ** h - 1e-6 and old["high"] <= last * 1.1 ** h + 1e-6
+    assert new["low"] <= old["low"] + 1e-9 and new["high"] >= old["high"] - 1e-9
 
 
 @pytest.mark.parametrize("horizon", ["1W", "1M", "3M"])

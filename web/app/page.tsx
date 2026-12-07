@@ -36,7 +36,7 @@ async function Market() {
   // when it covers the same shares, else counted here from closing prices (lib/market.ts settleBreadth).
   // Only when the market totals and the prices are the same day.
   const shares = today && today.date === prices.date ? settleBreadth(breadth(equities.map((p) => change(p.close, p.prev_close))), today) : null;
-  // A price that failed the day's own data check (e.g. beyond NEPSE's 10% daily limit) is still
+  // A price that failed the day's own data check (e.g. beyond NEPSE's daily limit) is still
   // shown, but marked, so a doubtful number never heads a list unannounced.
   const flagged = new Set(signals.filter((s) => !s.data_ok && s.date === prices.date).map((s) => s.company_id));
   const movers = equities.map((p) => ({ p, ch: change(p.close, p.prev_close) ?? 0 })).sort((a, b) => b.ch - a.ch);

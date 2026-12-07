@@ -1,0 +1,50 @@
+name: NEPSE Index history (one-time)
+
+# Imports the NEPSE Index from 20 Jul 1997 into index_daily from the MIT-licensed
+# binayabaral/nepal-market-data repository (pinned commit). Stops with nothing
+# written if any close differs from those our own jobs already stored. Safe to
+# repeat: stored days are never overwritten.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest-writes
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Kathmandu
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check out the index dataset at a pinned commit
+        uses: actions/checkout@v7
+        with:
+          repository: binayabaral/nepal-market-data
+          ref: 0d647ee563a5b68c85faa3a596a15242e45d038d   # 28 Nov 2026, last row 27 Nov 2026
+          path: dataset
+          sparse-checkout: data/nepse/NEPSE_INDEX.csv
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: scripts/ingest/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r scripts/ingest/requirements.txt
+
+      - name: Import the index history
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          INDEX_CSV: dataset/data/nepse/NEPSE_INDEX.csv
+        run: python scripts/ingest/backfill_index.py

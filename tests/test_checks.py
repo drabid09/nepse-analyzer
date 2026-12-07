@@ -16,9 +16,9 @@ DAY = date(2026, 11, 20)  # a Friday
 COMPANIES = [{"id": i, "symbol": f"S{i}"} for i in range(1, 21)]
 
 
-def price(cid, close, prev=None, open_=None, high=None, low=None):
+def price(cid, close, prev=None, open_=None, high=None, low=None, day=DAY):
     prev = close if prev is None else prev
-    return {"company_id": cid, "date": DAY.isoformat(), "is_final": True, "source": "nepse",
+    return {"company_id": cid, "date": day.isoformat(), "is_final": True, "source": "nepse",
             "open": open_ if open_ is not None else close, "high": high if high is not None else close * 1.01,
             "low": low if low is not None else close * 0.99, "close": close, "prev_close": prev, "volume": 1000}
 
@@ -61,11 +61,32 @@ def test_a_clean_day_has_no_warnings(sharesansar_agrees):
 
 def test_a_move_beyond_the_daily_limit_is_an_error(sharesansar_agrees):
     rows = [price(i, 100) for i in range(1, 21)]
-    rows[0] = price(1, 112, prev=100, high=112)  # +12% is impossible on NEPSE
+    rows[0] = price(1, 117, prev=100, high=117)  # +17% is impossible on NEPSE
     issues, _ = run(rows, state=sharesansar_agrees)
     hits = by_check(issues, "circuit_limit")
     assert len(hits) == 1 and hits[0]["severity"] == "error" and hits[0]["company_id"] == 1
     assert 1 in issues.by_company  # so this company gets no call today
+
+
+def test_a_twelve_percent_move_is_allowed_since_the_limit_rose_to_fifteen(sharesansar_agrees):
+    """NEPSE raised the daily limit from 10% to 15% on 20 Apr 2026. The same +12% that
+    was impossible on 17 Apr is an ordinary move on 20 Nov."""
+    rows = [price(i, 100) for i in range(1, 21)]
+    rows[0] = price(1, 112, prev=100, high=112)
+    issues, _ = run(rows, state=sharesansar_agrees)
+    assert by_check(issues, "circuit_limit") == []
+
+
+def test_the_old_ten_percent_limit_still_judges_days_before_20_april_2026(sharesansar_agrees):
+    old_day = date(2026, 4, 17)  # the last trading day under the 10% limit
+    rows = [price(i, 100, day=old_day) for i in range(1, 21)]
+    rows[0] = price(1, 112, prev=100, high=112, day=old_day)
+    db = FakeDB(tables={"market_daily": [{"date": old_day.isoformat(), "scrips_traded": 20, "is_final": True}],
+                        "daily_prices": rows, "job_runs": [], "price_adjustments": []})
+    issues = da.Issues(old_day)
+    da.check_data(db, old_day, COMPANIES, issues)
+    hits = by_check(issues, "circuit_limit")
+    assert len(hits) == 1 and "10% daily limit" in hits[0]["detail"]
 
 
 def test_a_ten_percent_move_with_tick_rounding_is_allowed(sharesansar_agrees):
