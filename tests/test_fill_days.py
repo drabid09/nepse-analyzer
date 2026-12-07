@@ -66,3 +66,18 @@ def test_fill_dates_are_validated(monkeypatch):
     monkeypatch.setenv("FILL_DATES", "2024-01-01")
     with pytest.raises(fill_days.JobError):
         fill_days.wanted_dates()  # beyond NEPSE's one-year history
+
+
+def test_every_company_with_a_new_row_is_readjusted():
+    # Company 9 got a 5 Oct row and has an unrelated confirmed bonus in November: its new row
+    # is stored with adj_factor 1 and must be rescaled even though no event spanned the hole.
+    filled = {(9, "2026-10-05"): 400.0, (7, "2026-10-05"): 527.3}
+    changed = [{"company_id": 7, "ex_date": "2026-10-06", "status": "rejected"}]
+    events = [event(7, "2026-10-06", "2026-10-02", 527.31, 528.7, status="confirmed")]
+    assert fill_days.readjust_companies(filled, changed, events) == [7, 9]
+
+
+def test_a_company_whose_confirmed_event_was_rejected_is_readjusted_without_new_rows():
+    changed = [{"company_id": 3, "ex_date": "2026-10-06", "status": "rejected"}]
+    events = [event(3, "2026-10-06", "2026-10-02", 100.0, 120.0, status="confirmed")]
+    assert fill_days.readjust_companies({}, changed, events) == [3]

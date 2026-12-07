@@ -274,8 +274,8 @@ def circuit_limit(day: date | None = None) -> float:
 
     10% until 17 Apr 2026; 15% from Monday 20 Apr 2026, when the amended Securities
     Trading Regulations took effect (NEPSE notice reported by ShareSansar, 20 Apr 2026).
-    Rules dated before the change keep their day's limit, so the backtest and the checks
-    judge each day by the limit that applied to it."""
+    The daily data check and the day's price ranges use the limit of the day they judge.
+    The backtest does not apply the limit."""
     if day is None:
         return CIRCUIT
     return CIRCUIT if day >= CIRCUIT_FROM else CIRCUIT_BEFORE

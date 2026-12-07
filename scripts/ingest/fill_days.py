@@ -16,7 +16,8 @@ Then, for each filled day, every price_adjustments event whose gap spans that
 day (prev_date before it, ex_date after it) is recomputed against the newly
 stored close: within 1% of it the event is rejected as an artefact of the hole;
 otherwise its factor is corrected and its status left as it was. Companies whose
-confirmed events changed get apply_price_adjustments.
+confirmed events changed, and every company that received a new row,
+get apply_price_adjustments (a new row is stored with adj_factor 1).
 
 Settings (environment): FILL_DATES, comma-separated ISO dates (required).
 """
@@ -107,6 +108,19 @@ def reassess(events: list[dict], filled: dict[tuple[int, str], float]) -> list[d
     return changed
 
 
+def readjust_companies(filled: dict[tuple[int, str], float], changed: list[dict], events: list[dict]) -> list[int]:
+    """Companies whose adj_factor must be recomputed after a fill.
+
+    Every company that received a new row: the row is inserted with adj_factor 1, but
+    any confirmed event after the filled day (not only those re-judged here) should
+    scale it. Plus every company whose confirmed events changed."""
+    was_confirmed = {(e["company_id"], str(e["ex_date"])) for e in events if e["status"] == "confirmed"}
+    companies = {cid for (cid, _day) in filled}
+    companies |= {c["company_id"] for c in changed
+                  if c["status"] == "confirmed" or (c["company_id"], str(c["ex_date"])) in was_confirmed}
+    return sorted(companies)
+
+
 def main() -> None:
     days = wanted_dates()
     day_set = {d.isoformat() for d in days}
@@ -158,9 +172,7 @@ def main() -> None:
         changed = reassess(events, filled)
         if changed:
             db.upsert("price_adjustments", changed, on_conflict="company_id,ex_date")
-        was_confirmed = {(e["company_id"], str(e["ex_date"])) for e in events if e["status"] == "confirmed"}
-        touched = sorted({c["company_id"] for c in changed
-                          if c["status"] == "confirmed" or (c["company_id"], str(c["ex_date"])) in was_confirmed})
+        touched = readjust_companies(filled, changed, events)
         adjusted = 0
         for cid in touched:
             adjusted += int(db.rpc("apply_price_adjustments", {"p_company_id": cid}) or 0)
