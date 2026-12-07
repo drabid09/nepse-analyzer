@@ -42,6 +42,7 @@ import sharesansar  # noqa: E402
 
 EARLIEST = time(15, 12)       # leave the live job time to take its last snapshot
 NO_RUN_FROM = time(10, 15)    # from pre-open until EARLIEST, NEPSE's "latest day" is changing
+LAST_BACKUP = time(19, 10)    # the last scheduled run in market-eod.yml
 FLOORSHEET_PAGE = 500
 PAUSE = 0.6                   # seconds between floorsheet and graph requests
 SNAPSHOT_DAYS = 21            # intraday_snapshots retention
@@ -223,6 +224,10 @@ def rows_from_today_price(nepse: NepseSource, trade_date: date) -> tuple[list[di
     return out, {"pages": pages, "rows": len(items), "fields": shape}
 
 
+class NotPublishedYet(JobError):
+    """No source has the day's prices yet: usual straight after the close."""
+
+
 def get_prices(nepse: NepseSource, trade_date: date) -> tuple[list[dict], dict]:
     """The day's prices, from the first source that has them: NEPSE's live market
     list (verified in Phase 0), NEPSE's today's-price list, then Sharesansar."""
@@ -252,7 +257,7 @@ def get_prices(nepse: NepseSource, trade_date: date) -> tuple[list[dict], dict]:
         attempts.append(f"today's price: {exc}")
     as_of, rows = sharesansar.fetch_today()
     if as_of != trade_date:
-        raise JobError(f"no source has prices for {trade_date}: {'; '.join(attempts)}; Sharesansar is dated {as_of}")
+        raise NotPublishedYet(f"no source has prices for {trade_date}: {'; '.join(attempts)}; Sharesansar is dated {as_of}")
     return rows, {"source": "Sharesansar", "price_source": "sharesansar", "attempts": attempts}
 
 
@@ -406,6 +411,17 @@ def main() -> None:
     run_log = JobRun(db, "eod", trade_date=trade_date)
     try:
         finalise(db, nepse, run_log, trade_date)
+    except NotPublishedYet as exc:
+        # The 15:20 run often comes before NEPSE publishes the day. A later
+        # backup retries, so wait for it instead of failing (and emailing).
+        # The last backup, and runs started by hand, still fail.
+        if forced or now.time() >= LAST_BACKUP:
+            run_log.finish("failed", str(exc), requests=nepse.budget.total)
+            raise
+        run_log.finish("skipped", f"prices not published yet; a later backup retries ({exc})"[:500],
+                       requests=nepse.budget.total)
+        print(f"::notice::{exc}. Not published yet; the next backup run will retry.", flush=True)
+        write_summary(f"## End of day\n\nPrices for {trade_date} are not published yet; the next backup run retries.\n")
     except JobError as exc:
         run_log.finish("failed", str(exc), requests=nepse.budget.total)
         raise

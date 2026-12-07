@@ -5,9 +5,10 @@ name: Live market (trading hours)
 # Times below are UTC; Nepal is UTC+05:45.
 #
 # Scheduled runs only start from the default branch, and GitHub can start them
-# late or skip them when busy, so there are two backups. A backup that starts
-# while the session's run is still going waits in the queue and then exits,
-# because by then the session is over.
+# late or skip them when busy, so there are two backups. A backup (or a
+# Supabase-timer start) that finds an earlier run still following the session
+# exits at once and succeeds, instead of waiting in the queue, where GitHub
+# cancelled it whenever the next backup arrived.
 
 on:
   schedule:
@@ -29,11 +30,12 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: market-live
-  # New code pushed during a session replaces the running copy; scheduled
-  # backups never interrupt it.
+  # New code pushed to a branch replaces that branch's running copy. Timed
+  # runs each get their own group; the first step below keeps them single.
+  group: ${{ github.event_name == 'push' && format('market-live-{0}', github.ref) || format('market-live-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
@@ -43,18 +45,35 @@ jobs:
     env:
       TZ: Asia/Kathmandu   # the NEPSE library builds its request ids from today's date
     steps:
+      - name: Is an earlier run already following the session?
+        id: busy
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          older=$(gh api "repos/${{ github.repository }}/actions/workflows/market-live.yml/runs?per_page=30" \
+            --jq "[.workflow_runs[] | select(.id < ${{ github.run_id }} and .event != \"push\" and (.status == \"in_progress\" or .status == \"queued\" or .status == \"pending\"))] | length")
+          if [ "${older:-0}" -gt 0 ]; then
+            echo "busy=true" >> "$GITHUB_OUTPUT"
+            echo "An earlier run is following today's session; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: actions/checkout@v7
+        if: steps.busy.outputs.busy != 'true'
 
       - uses: actions/setup-python@v7
+        if: steps.busy.outputs.busy != 'true'
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: scripts/ingest/requirements.txt
 
       - name: Install dependencies
+        if: steps.busy.outputs.busy != 'true'
         run: pip install -r scripts/ingest/requirements.txt
 
       - name: Follow the session
+        if: steps.busy.outputs.busy != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
