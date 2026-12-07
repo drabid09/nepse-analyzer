@@ -2,6 +2,21 @@
 
 An interactive website for exploring the Nepal Stock Exchange. Educational analysis, not financial advice.
 
+## In plain words
+
+**What it is:** A free website that shows what is happening on the Nepal Stock Exchange (NEPSE): today's prices, trends, simple buy/sell signals and estimated price ranges for each company. Live at https://nepse-analyzer-peach.vercel.app.
+
+**What's inside:**
+- `scripts/`: small programs that collect NEPSE prices every few minutes during trading, finish each day's numbers after the close, and work out the signals
+- `supabase/`: the database that stores all the prices and results
+- `web/`: the website people actually see
+- `.github/workflows/`: the timers that run everything automatically, plus a "watchdog" that checks it all worked
+- `tests/` and `docs/`: checks that catch mistakes, and notes on how each part was built
+
+**Why it exists:** Following NEPSE means piecing scattered data together by hand. This puts it all in one place that is always up to date. It was built first for Sanjeev, to help him decide what to buy or sell.
+
+**What I'm aiming for:** A site that never breaks and never shows wrong numbers, runs by itself on free plans, and explains things simply enough for a non-expert. It is educational analysis, not financial advice.
+
 ## Status
 
 | Phase | What | State |
