@@ -1,13 +1,13 @@
 {
-  "run_at_utc": "2026-12-18 11:33:50",
-  "run_at_npt": "2026-12-18 17:18 NPT (Friday)",
+  "run_at_utc": "2026-12-18 14:54:13",
+  "run_at_npt": "2026-12-18 20:39 NPT (Friday)",
   "trigger": "schedule",
   "runner": {
-    "github_runner": "GitHub Actions 1000004216",
+    "github_runner": "GitHub Actions 1000004360",
     "runner_os": "Linux",
-    "ip": "172.149.56.196",
-    "city": "Chicago",
-    "region": "Illinois",
+    "ip": "48.200.106.98",
+    "city": "Moses Lake",
+    "region": "Washington",
     "country": "US",
     "org": "AS8075 Microsoft Corporation"
   },
@@ -39,7 +39,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 1.51,
+        "seconds": 1.32,
         "final_url": "https://www.nepalstock.com/",
         "bytes": 2830,
         "content_type": "text/html",
@@ -53,7 +53,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 1.54,
+        "seconds": 1.28,
         "final_url": "https://www.nepalstock.com/robots.txt",
         "bytes": 2830,
         "content_type": "text/html",
@@ -69,7 +69,7 @@
         "user_agent": "browser",
         "reachable": true,
         "status": 401,
-        "seconds": 1.32,
+        "seconds": 1.29,
         "final_url": "https://www.nepalstock.com/api/nots/nepse-data/market-open",
         "bytes": 87,
         "content_type": "text/html;charset=UTF-8",
@@ -84,7 +84,7 @@
         "calls": {
           "market_status": {
             "ok": true,
-            "seconds": 2.61,
+            "seconds": 2.83,
             "requests": 2,
             "type": "dict",
             "fields": [
@@ -120,7 +120,7 @@
           },
           "sub_indices": {
             "ok": true,
-            "seconds": 4.01,
+            "seconds": 1.03,
             "requests": 1,
             "type": "list",
             "count": 13,
@@ -135,7 +135,7 @@
           },
           "market_summary": {
             "ok": true,
-            "seconds": 1.31,
+            "seconds": 1.06,
             "requests": 1,
             "type": "list",
             "count": 6,
@@ -147,7 +147,7 @@
           },
           "company_list": {
             "ok": true,
-            "seconds": 1.9,
+            "seconds": 1.83,
             "requests": 1,
             "type": "list",
             "count": 653,
@@ -182,7 +182,7 @@
           },
           "security_list": {
             "ok": true,
-            "seconds": 1.26,
+            "seconds": 1.01,
             "requests": 1,
             "type": "list",
             "count": 572,
@@ -197,7 +197,7 @@
           },
           "price_volume_today": {
             "ok": true,
-            "seconds": 1.65,
+            "seconds": 1.35,
             "requests": 1,
             "type": "list",
             "count": 280,
@@ -220,7 +220,7 @@
           },
           "live_market": {
             "ok": true,
-            "seconds": 1.31,
+            "seconds": 1.0,
             "requests": 1,
             "type": "list",
             "count": 0,
@@ -231,7 +231,7 @@
           },
           "top_gainers": {
             "ok": true,
-            "seconds": 1.58,
+            "seconds": 1.01,
             "requests": 1,
             "type": "list",
             "count": 159,
@@ -248,7 +248,7 @@
           },
           "index_intraday_graph": {
             "ok": true,
-            "seconds": 3.16,
+            "seconds": 2.9,
             "requests": 2,
             "type": "list",
             "count": 610,
@@ -258,7 +258,7 @@
           },
           "history_NABIL": {
             "ok": true,
-            "seconds": 3.18,
+            "seconds": 2.67,
             "requests": 2,
             "type": "dict",
             "fields": [
@@ -291,7 +291,7 @@
           },
           "history_ACLBSL": {
             "ok": true,
-            "seconds": 1.3,
+            "seconds": 1.62,
             "requests": 1,
             "type": "dict",
             "fields": [
@@ -324,7 +324,7 @@
           },
           "intraday_ticks_NABIL": {
             "ok": true,
-            "seconds": 1.61,
+            "seconds": 1.0,
             "requests": 1,
             "type": "list",
             "count": 110,
@@ -337,8 +337,8 @@
           },
           "company_details_NABIL": {
             "ok": true,
-            "seconds": 2.94,
-            "requests": 2,
+            "seconds": 1.03,
+            "requests": 1,
             "type": "dict",
             "fields": [
               "issuedCapital",
@@ -358,7 +358,7 @@
           },
           "floorsheet_first_page": {
             "ok": true,
-            "seconds": 1.67,
+            "seconds": 1.63,
             "requests": 1,
             "type": "dict",
             "fields": [
@@ -376,7 +376,7 @@
         },
         "burst_10_calls": {
           "succeeded": 10,
-          "slowest_seconds": 1.68,
+          "slowest_seconds": 2.34,
           "errors": []
         },
         "request_total": 29,
@@ -393,7 +393,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 200,
-          "seconds": 0.13,
+          "seconds": 0.18,
           "final_url": "https://raw.githubusercontent.com/Aabishkar2/nepse-data/main/data/company-wise/NABIL.csv",
           "bytes": 223868,
           "content_type": "text/plain; charset=utf-8",
@@ -441,7 +441,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 200,
-          "seconds": 0.14,
+          "seconds": 0.26,
           "final_url": "https://raw.githubusercontent.com/Aabishkar2/nepse-data/main/data/company-wise/ACLBSL.csv",
           "bytes": 86878,
           "content_type": "text/plain; charset=utf-8",
@@ -490,7 +490,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 0.33,
+        "seconds": 0.31,
         "final_url": "https://api.github.com/repos/Aabishkar2/nepse-data/commits?per_page=1",
         "bytes": 3323,
         "content_type": "application/json; charset=utf-8",
@@ -499,7 +499,7 @@
         "rate_headers": {
           "x-ratelimit-limit": "5000",
           "x-ratelimit-remaining": "4999",
-          "x-ratelimit-reset": "1797597319"
+          "x-ratelimit-reset": "1797609332"
         },
         "block_signals": [],
         "date": "2026-12-17T18:05:50Z"
@@ -524,7 +524,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 0.14,
+        "seconds": 0.28,
         "final_url": "https://www.sharesansar.com/robots.txt",
         "bytes": 24,
         "content_type": "text/plain; charset=utf-8",
@@ -539,7 +539,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 1.08,
+        "seconds": 1.17,
         "final_url": "https://www.sharesansar.com/today-share-price",
         "bytes": 764662,
         "content_type": "text/html; charset=utf-8",
@@ -616,7 +616,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 1.99,
+        "seconds": 2.08,
         "final_url": "https://merolagani.com/LatestMarket.aspx",
         "bytes": 288706,
         "content_type": "text/html; charset=utf-8",
@@ -651,7 +651,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 0.03,
+        "seconds": 0.05,
         "final_url": "https://nepsealpha.com/robots.txt",
         "bytes": 167,
         "content_type": "text/plain; charset=utf-8",
@@ -666,7 +666,7 @@
         "user_agent": "honest",
         "reachable": true,
         "status": 200,
-        "seconds": 0.69,
+        "seconds": 0.65,
         "final_url": "https://nepsealpha.com/",
         "bytes": 222365,
         "content_type": "text/html; charset=utf-8",
@@ -684,7 +684,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 404,
-          "seconds": 0.07,
+          "seconds": 0.13,
           "final_url": "https://shubhamnpk.github.io/yonepse/data/market_status.json",
           "bytes": 9379,
           "content_type": "text/html; charset=utf-8",
@@ -698,7 +698,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 200,
-          "seconds": 0.02,
+          "seconds": 0.12,
           "final_url": "https://shubhamnpk.github.io/yonepse/data/nepse_data.json",
           "bytes": 155146,
           "content_type": "application/json; charset=utf-8",
@@ -730,7 +730,7 @@
           "user_agent": "honest",
           "reachable": true,
           "status": 404,
-          "seconds": 0.06,
+          "seconds": 0.14,
           "final_url": "https://shubhamnpk.github.io/yonepse/data/upcoming_ipo.json",
           "bytes": 9379,
           "content_type": "text/html; charset=utf-8",
@@ -742,5 +742,5 @@
       }
     }
   },
-  "duration_seconds": 110.2
+  "duration_seconds": 101.1
 }
