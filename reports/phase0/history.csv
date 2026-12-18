@@ -37,3 +37,4 @@ run_at_utc,run_at_npt,trigger,runner_country,nepse_tls_verified,nepse_homepage_s
 2026-12-16 18:51:07,2026-12-17 00:36 NPT (Thursday),schedule,US,True,200,14,15,200,2026-12-15
 2026-12-17 11:52:56,2026-12-17 17:37 NPT (Thursday),schedule,US,True,200,15,15,200,2026-12-16
 2026-12-17 15:00:02,2026-12-17 20:45 NPT (Thursday),schedule,CA,True,200,15,15,200,2026-12-16
+2026-12-18 11:33:50,2026-12-18 17:18 NPT (Friday),schedule,US,True,200,15,15,200,2026-12-17
