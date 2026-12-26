@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "./globals.css";
+import { Assistant } from "@/components/Assistant";
 import { AutoRefresh, Nav, SearchBox, StaleNotice } from "@/components/client";
 import { HealthBanner, SessionPill } from "@/components/HealthBanner";
+import { assistantReady } from "@/lib/access";
 import { companies, health } from "@/lib/data";
 import { configured } from "@/lib/db";
 import { freshness } from "@/lib/market";
@@ -30,7 +32,7 @@ async function chrome() {
   try {
     const [c, h] = await Promise.all([companies(), health()]);
     const list = c.list.filter((x) => x.instrument_type === "Equity" || x.is_tradable).map((x) => ({ symbol: x.symbol, name: x.name }));
-    return { data: { list, f: freshness(h.runs, h.latestFinal, h.marketErrors, new Date(), h.signalDate) }, failed: false };
+    return { data: { list, signalDate: h.signalDate, f: freshness(h.runs, h.latestFinal, h.marketErrors, new Date(), h.signalDate) }, failed: false };
   } catch (error) {
     // Each page still shows its own data or its own error, but the freshness checks did not
     // run, so the page says so (below) instead of silently dropping every warning.
@@ -72,7 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           ) : null}
           {children}
         </main>
-        <footer className="mx-auto max-w-[1120px] px-4 sm:px-6 pb-12 pt-4 text-[12px] leading-relaxed text-faint space-y-3">
+        <footer className="mx-auto max-w-[1120px] px-4 sm:px-6 pb-24 pt-4 text-[12px] leading-relaxed text-faint space-y-3">
           <p className="text-[14px] text-muted">
             Missing something, or have your own view on a stock? <Link href="/feedback" className="text-accent underline underline-offset-2">Tell {BUILDER}</Link>.
           </p>
@@ -85,6 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </p>
         </footer>
         {data || failed ? <AutoRefresh open={failed || data?.f.session === "open"} renderedAt={renderedAt} /> : null}
+        {assistantReady() ? <Assistant latest={data?.signalDate ?? null} /> : null}
       </body>
     </html>
   );

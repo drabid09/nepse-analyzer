@@ -195,3 +195,27 @@ export const recentRuns = (limit = 40) =>
  */
 export const liveRecord = () =>
   rest<{ horizon: string; checked: number; inside: number }>("forecast_live_record", { select: "horizon,checked,inside", order: "horizon" }, { revalidate: HOUR });
+
+// ---------------------------------------------------------------- the assistant (docs/ai-assistant.md)
+
+export type AiRank = {
+  company_id: number; score: number; place: number; ranked: number; fifth: number; drivers: { group: string; effect: number }[];
+};
+export type AiRecord = { fifth: number; days: number; checked: number; average_pct: number; lead_pct: number; rose_pct: number };
+
+/** The AI ranking of the given day or the latest one, with the day it is from. Empty if there is none. */
+export async function aiRanks(before?: string): Promise<{ date: string | null; rows: AiRank[] }> {
+  const last = await rest<{ date: string }>("ai_ranks", { select: "date", ...(before ? { date: `lt.${before}` } : {}), order: "date.desc", limit: 1 }, { revalidate: before ? DAILY : LIVE });
+  const date = last[0]?.date ?? null;
+  if (!date) return { date, rows: [] };
+  return { date, rows: await rest<AiRank>("ai_ranks", { select: "company_id,score,place,ranked,fifth,drivers", date: `eq.${date}`, order: "place" }, { all: true, revalidate: DAILY }) };
+}
+export const aiRecord = () => rest<AiRecord>("ai_rank_record", { select: "*", order: "fifth.desc" }, { revalidate: HOUR });
+
+export const pricesOn = (date: string) =>
+  rest<PriceLite & { turnover: number | null }>("daily_prices", { select: "company_id,date,close,prev_close,is_final,turnover", date: `eq.${date}`, order: "company_id" }, { all: true, revalidate: DAILY });
+/** The last two trading days up to `date`, newest first. */
+export const marketDaysTo = (date: string) =>
+  rest<MarketDay>("market_daily", { select: "*", date: `lte.${date}`, order: "date.desc", limit: 2 }, { revalidate: DAILY });
+export const indexOn = (dates: string[]) =>
+  rest<{ index_id: number; date: string; close: number }>("index_daily", { select: "index_id,date,close", date: `in.(${dates.join(",")})`, order: "date.desc,index_id" }, { revalidate: DAILY });

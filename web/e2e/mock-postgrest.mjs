@@ -4,7 +4,7 @@
 //   node e2e/mock-postgrest.mjs            # listens on http://127.0.0.1:54321
 //   SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=sb_publishable_test npm run build
 //
-// It understands the filters the dashboard uses (eq, lt, lte, gt, gte, is.null, not.is.null,
+// It understands the filters the dashboard uses (eq, in, lt, lte, gt, gte, is.null, not.is.null,
 // and=(...)), select, order, limit and the Range header. GET /__mode?db=down|slow|ok&feedback=ok|fail|toomany
 // switches failure modes for the tests (db=flaky fails the first attempt of every read with a
 // 503). GET /__seen lists the latest read URLs.
@@ -111,6 +111,25 @@ companies.forEach((c, i) => {
     });
   }
 });
+// The day before: the same calls, except that NABIL was a hold and GBIME a buy, for the daily brief.
+for (const s of signals.filter((x) => x.date === LATEST)) {
+  const symbol = companies.find((c) => c.id === s.company_id).symbol;
+  signals.push({ ...s, date: PREV, data_ok: true, data_note: null, recommendation: symbol === "NABIL" ? "hold" : symbol === "GBIME" ? "buy" : s.recommendation });
+}
+// The AI ranking of both days (scripts/analytics/ai_rank.py): ordinary shares with a passing data check.
+const ai_ranks = [];
+{
+  const ids = companies.filter((c) => c.instrument_type === "Equity" && c.symbol !== "API").map((c) => c.id);
+  const onDay = (date, order) => order.forEach((company_id, i) => ai_ranks.push({
+    company_id, date, place: i + 1, ranked: order.length, score: Math.max(1, Math.round(100 - (i / (order.length - 1)) * 99)),
+    fifth: 5 - Math.floor((i * 5) / order.length), model_version: "test", result_21d: null,
+    drivers: [{ group: "swings", effect: +(0.9 - i * 0.06).toFixed(2) }, { group: "trend", effect: +(0.5 - i * 0.03).toFixed(2) }],
+  }));
+  onDay(LATEST, ids);
+  // The day before, the last company was first and the first last.
+  onDay(PREV, [ids.at(-1), ...ids.slice(1, -1), ids[0]]);
+}
+const ai_rank_record = [];
 // Scored forecasts for the track record: more than one page (1000 rows), to test paging.
 for (let i = 0; i < 1500; i++) {
   const c = companies[i % companies.length];
@@ -190,7 +209,7 @@ const forecast_live_record = ["1W", "1M", "3M"].map((horizon) => {
 const TABLES = {
   sectors, companies, daily_prices, signals, forecasts, indices, index_daily, index_intraday, market_daily, job_runs,
   latest_job_runs: job_runs, quality_issues, backtest_results, floorsheet_daily, price_adjustments: [], intraday_snapshots: [],
-  forecast_live_record,
+  forecast_live_record, ai_ranks, ai_rank_record,
 };
 
 // ------------------------------------------------------------------ query engine
@@ -208,6 +227,7 @@ function test(row, col, expr) {
   const cmp = (a, b) => (typeof a === "number" ? a - Number(b) : String(a).localeCompare(String(b)));
   switch (op) {
     case "eq": return typeof v === "boolean" ? v === val : String(v) === String(val);
+    case "in": return raw.replace(/^\(|\)$/g, "").split(",").includes(String(v));
     case "lt": return v !== null && cmp(v, val) < 0;
     case "lte": return v !== null && cmp(v, val) <= 0;
     case "gt": return v !== null && cmp(v, val) > 0;

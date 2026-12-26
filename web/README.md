@@ -10,6 +10,8 @@ Every query runs on the server with the Supabase project's publishable key, whic
 |---|---|
 | `SUPABASE_URL` | `https://tpmlcthylkmrxsnazfef.supabase.co` |
 | `SUPABASE_ANON_KEY` | The project's publishable key (Supabase, Project Settings, API Keys). Never the secret key |
+| `ANTHROPIC_API_KEY` | Optional: the assistant's Claude key. Without it and the code the pop-up does not appear ([docs/ai-assistant.md](../docs/ai-assistant.md)) |
+| `ASSISTANT_CODE` | Optional: what Sanjeev types once on each device to open the assistant, at least 10 characters |
 
 ## Pages
 
