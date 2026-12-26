@@ -1,6 +1,6 @@
 "use client";
 
-// The assistant's pop-up: the daily brief, and a chat with Claude about the market
+// The assistant's pop-up: the daily brief, and a chat with a free AI about the market
 // (docs/ai-assistant.md). The conversation stays in this browser; it is sent only with a
 // question, to be answered.
 
@@ -311,7 +311,7 @@ function Composer({ busy, ready, onAsk, onStop }: { busy: boolean; ready: boolea
           ? <button type="button" onClick={onStop} aria-label="Stop" className="h-11 w-11 shrink-0 rounded-full bg-soft flex items-center justify-center"><Icon name="stop" size={18} /></button>
           : <button type="submit" disabled={!text.trim() || !ready} aria-label="Send" className="h-11 w-11 shrink-0 rounded-full bg-accent text-white dark:text-black disabled:opacity-40 flex items-center justify-center"><Icon name="send" size={20} /></button>}
       </div>
-      <p className="mt-2 text-[11px] text-faint leading-snug">AI can be wrong. Educational analysis, not financial advice.</p>
+      <p className="mt-2 text-[11px] text-faint leading-snug">Free AI from Google, which may read what you type: no personal details. It can be wrong. Not financial advice.</p>
     </form>
   );
 }
@@ -399,7 +399,7 @@ function Unlock({ onOpen }: { onOpen: () => Promise<unknown> }) {
     <form onSubmit={submit} className="flex-1 flex flex-col justify-center px-6 py-8 gap-4">
       <div>
         <h3 className="text-[20px] font-semibold tracking-tight">Hello {VIEWER}</h3>
-        <p className="text-[15px] text-muted mt-1 leading-relaxed">Enter the code {BUILDER} gave you. This device will remember it.</p>
+        <p className="text-[15px] text-muted mt-1 leading-relaxed">Enter the code {BUILDER} gave you. This device will remember it. Questions are answered by a free AI from Google, which may read them to improve its products, so leave out personal and account details.</p>
       </div>
       <div>
         <label htmlFor="assistant-code" className="text-[14px] font-medium">Your code</label>

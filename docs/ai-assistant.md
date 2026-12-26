@@ -35,7 +35,7 @@ How to read it:
 - **Half of the top fifth still fell.** It says nothing about whether the whole market will rise.
 - It mostly prefers steady, well-traded shares and marks down those that swing wildly, so it is most useful for what to look at first and what to stay away from.
 
-News and company reports are not in the model: no dated archive of them exists to test on. The assistant reads current news when asked, and that part is judgement, not a tested signal.
+News and company reports are not in the model: no dated archive of them exists to test on. The assistant is given current news with each question, and that part is judgement, not a tested signal.
 
 The live record builds by itself: each ranking is scored 21 trading days later (`ai_rank_record`), and the assistant quotes it once it exists. That record, not the test, is what to trust in the end.
 
@@ -47,14 +47,19 @@ The live record builds by itself: each ranking is scored 21 trading days later (
 | Training and the test above, run by hand | `scripts/analytics/ai_train.py` |
 | Daily ranking, last step of the Analytics job (about 15:50) | `scripts/analytics/ai_rank.py` |
 | Tables, scoring and access rules | `supabase/migrations/20261226000100_ai_ranking.sql` |
-| Claude: its look-ups, instructions and answer stream | `web/lib/assistant.ts`, `web/app/api/assistant/` |
+| Look-ups, instructions and the request to the AI | `web/lib/assistant.ts`, `web/app/api/assistant/` |
+| Which companies a question is about, reading the AI's stream, checking its figures | `web/lib/ask.ts` |
+| News | `web/lib/news.ts` |
 | The code and who may use it | `web/lib/access.ts`, `web/lib/gate.ts` |
 | Daily brief | `web/lib/brief.ts` |
 | The pop-up | `web/components/Assistant.tsx` |
 
 - **The brief** is put together by fixed rules from stored data. It costs nothing and cannot misquote a number: the index, his starred companies and what changed for them, the top of the ranking, calls that changed, and any data problem.
-- **The chat** runs on Claude Opus 5.6. It can look up the market, any company, filtered lists, price history and the track record, and search eight Nepali news and official sites. Every look-up is read-only. Merolagani and NepseAlpha are left out, as on the rest of the site.
-- **If Claude declines a harmless question by mistake**, the request is answered by another Claude model automatically (the API's `fallbacks` setting).
+- **The chat** runs on Google's Gemini, on its free service. The site itself looks up what a question needs (the market, the ranking, the companies named, his starred companies, a sector, history, the track record, news) and sends it with the question in **one request**. An AI that does its own looking up needs two to four requests a question, which would use up the free allowance after a few questions.
+- **When one model's free allowance is used up, the next takes over**: `gemini-3.8-flash`, then `gemini-3.6-flash`, then the lighter `gemini-3.5-flash-lite`.
+- **When no AI is left, he still gets an answer**: the figures and headlines that were looked up, without the AI's words.
+- **Figures are checked.** A price or percentage in an answer that is not in the data it was given is pointed out under the answer. This catches invented numbers, not a right number used wrongly.
+- **News** comes from the free feeds of Onlinekhabar (English) and The Himalayan Times: headline, date and first sentences, with a link. Merolagani, NepseAlpha and papers that refuse AI use are left out.
 - **Reminder**: a red dot on the button when a new brief is ready, and a calendar file (menu, "Add a daily reminder") that rings at 17:00 Monday to Friday with a link to the brief. It also rings on market holidays.
 
 ## Setting it up
@@ -62,33 +67,46 @@ The live record builds by itself: each ranking is scored 21 trading days later (
 The pop-up does not appear until all of this is done, and the rest of the site is unchanged until then.
 
 1. **Database, before merging.** In Supabase, SQL Editor, run `supabase/migrations/20261226000100_ai_ranking.sql`. The weekly backup includes the new table and fails if it is missing.
-2. **Claude key.** In the [Claude Console](https://platform.claude.com), add credit, set a monthly spend limit, and create an API key. The model needs the standard 30-day data retention.
+2. **Free AI key.** In [Google AI Studio](https://aistudio.google.com/apikey), sign in and create an API key. No card is needed; some accounts are asked to verify a phone number. **Do not turn on billing for that project**: without billing Google cannot charge anything.
 3. **Vercel**, project, Settings, Environment Variables, for Production:
-   - `ANTHROPIC_API_KEY`: the key. Never put it in a file or in chat.
+   - `AI_API_KEY`: the key. Never put it in a file or in chat.
    - `ASSISTANT_CODE`: a code of at least 10 characters, better four random words. This is what Sanjeev types once on each device.
 4. **Redeploy** (Vercel, Deployments, Redeploy) and give Sanjeev the code in person or by phone.
 
 To sign every device out, change `ASSISTANT_CODE` and redeploy. To switch the assistant off, remove either variable and redeploy.
 
-## Cost
+## Free, and its limits
 
-Only questions cost money. An estimate, not yet measured: $0.05 to $0.15 a question on Claude Opus 5.6 ($4 per million tokens in, $20 out), including up to three news searches at $0.01 each. Ten questions a day would be about $15 to $45 a month. Each answer writes its token count to Vercel's log, so the true figure can be read after a few days.
+Everything here is free: the ranking runs in the existing GitHub job, the brief and the news on the existing Vercel plan, and the chat on Gemini's free service.
 
-Limits: 8 questions a minute and 100 a day, 8 steps and 3 searches a question. These counts are kept in each server's memory, so they are a brake. **The hard limit is the monthly spend limit in the Claude Console.**
+Google no longer publishes the free limits; it shows them for your own key at [AI Studio, rate limits](https://aistudio.google.com/rate-limit). Two independent sites read these there in October 2026:
+
+| Model | Requests a day | Requests a minute |
+|---|---|---|
+| `gemini-3.8-flash` | 20 | 5 |
+| `gemini-3.6-flash` | 20 | 5 |
+| `gemini-3.5-flash-lite` | 500 | 15 |
+
+So roughly 40 questions a day get the stronger models, and the rest the lighter one. The day starts again at midnight in California, 12:45 or 13:45 in Nepal. The site's own brake is 8 questions a minute and 100 a day.
+
+Google can change or end the free service. Any service with an OpenAI-style chat address can take its place without a code change: set `AI_BASE_URL` and `AI_MODELS` (comma-separated, best first) next to `AI_API_KEY`.
 
 ## Privacy and safety
 
 - The site stays public to anyone with the address; the assistant needs the code. A device keeps a signed pass for 180 days, not the code. Five wrong tries lock the visitor out for ten minutes.
-- The chat is kept only in his browser (the last 60 messages), and "Clear this chat" removes it. A question, the recent chat, the page he is on and his starred companies go to Anthropic to be answered. Questions are never written to this site's logs.
-- News pages are treated as information, not instructions. The assistant has nothing it could misuse: no way to write data, send messages or trade. Links in answers go only to this site or to `https` addresses, and nothing in an answer runs as code.
+- The chat is kept only in his browser (the last 60 messages), and "Clear this chat" removes it. Questions are never written to this site's logs.
+- **The price of free:** on the free service Google may use what is sent to improve its products, and people at Google may read it ([terms](https://aistudio.google.com/docs/terms)). The pop-up says so. The site sends the question, the recent chat, the page he is on and public market data. It never sends his name, and his starred companies only when he asks about them.
+- Google's terms say its answers are not to be relied on as financial advice, that users must be 18 or older, and that the free service may not be offered to users in the EEA, Switzerland or the UK. They also describe the service as meant for professional or business use.
+- News is treated as information, not instructions. The AI has nothing it could misuse: it gets text and returns text, with no way to write data, send messages, open pages or trade. Links in answers go only to this site or to `https` addresses, and nothing in an answer runs as code.
 
 ## Tests
 
 - `tests/test_ai_rank.py` and `tests/test_database.py`: the ranking, its scoring and the access rules, on a real Postgres in CI.
 - `web/lib/*.test.ts`: the code and pass, the chat format, the brief.
-- `web/e2e/assistant.mjs`: click-through against a stand-in for Claude (`web/e2e/mock-claude.mjs`), including refusals, spent credit, dropped connections, endless questions, hostile text and guessing the code.
+- `web/e2e/assistant.mjs`: click-through against a stand-in for the AI and the news feeds (`web/e2e/mock-ai.mjs`), including used-up allowances, refusals, dropped connections, invented figures, hostile text and guessing the code.
+- Tried by hand on 26 Dec 2026: the live news feeds, and finding companies by name in the live table (268 of 271; the other three need their symbol).
 
-**Not tested: real answers from Claude.** There was no key on the computer it was built on. After set-up, ask it a few questions you know the answer to before handing over the code.
+**Not tested: real answers from Gemini.** There was no key on the computer it was built on. After set-up, ask it a few questions you know the answer to before handing over the code.
 
 ## Retraining
 

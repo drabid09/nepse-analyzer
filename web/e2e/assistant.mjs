@@ -1,10 +1,10 @@
 // Click-through tests for the assistant, against a production build, the mock database and the
-// mock Claude API. They check the site's side only (access, brief, look-ups, streaming, failures,
-// safety of what is shown), not how good Claude's own answers are.
+// stand-in for the free AI and the news feeds. They check the site's side only (access, brief, look-ups, streaming, failures,
+// safety of what is shown), not how good the AI's own answers are.
 //
-//   node e2e/mock-postgrest.mjs & node e2e/mock-claude.mjs &
+//   node e2e/mock-postgrest.mjs & node e2e/mock-ai.mjs &
 //   export SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=sb_publishable_test
-//   export ANTHROPIC_BASE_URL=http://127.0.0.1:54322 ANTHROPIC_API_KEY=test ASSISTANT_CODE="test code for the mock"
+//   export AI_BASE_URL=http://127.0.0.1:54322/v1 NEWS_BASE_URL=http://127.0.0.1:54322 AI_MODELS=model-a,model-b AI_API_KEY=test ASSISTANT_CODE="test code for the mock"
 //   npm run build && (npx next start -p 3100 & npx next start -p 3102 &)
 //   node e2e/assistant.mjs
 //
@@ -15,13 +15,13 @@ const { chromium, devices } = createRequire(import.meta.url)("playwright");
 
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:3100";
 const SECOND = process.env.SECOND_URL ?? "http://127.0.0.1:3102";
-const CLAUDE = process.env.MOCK_CLAUDE_URL ?? "http://127.0.0.1:54322";
+const AI = process.env.MOCK_AI_URL ?? "http://127.0.0.1:54322";
 const CODE = process.env.ASSISTANT_CODE ?? "test code for the mock";
 const SHOTS = process.env.SHOTS; // a folder for screenshots, if wanted
 let failures = 0, passed = 0;
 const check = (name, ok, detail = "") => { ok ? passed++ : failures++; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? `  (${detail})` : ""}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const claude = (path) => fetch(CLAUDE + path).then((r) => r.json());
+const ai = (path) => fetch(AI + path).then((r) => r.json());
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
@@ -38,6 +38,8 @@ const shot = async (name, p = page) => { if (SHOTS) await p.screenshot({ path: `
 const settled = () => panel.getByRole("button", { name: "Send" }).waitFor();
 /** A request made by the page itself, so with its pass: test tools do not send secure cookies over plain http. */
 const fromPage = (path, body) => page.evaluate(async ([path, body]) => (await fetch(path, { method: "POST", body })).status, [path, body]);
+/** The data the site put in front of a question. */
+const given = (request) => JSON.parse(/^DATA [^\n]*:\n([\s\S]*)\n\nQUESTION:/.exec(request.messages.at(-1).content)[1]);
 const ask = async (q) => { await box.fill(q); await box.press("Enter"); };
 const askAndWait = async (q) => { await ask(q); await sleep(150); await settled(); return panel.innerText(); };
 
@@ -69,49 +71,50 @@ await panel.getByText("Daily brief").waitFor();
 }
 
 // ---------------------------------------------------------------- a question from start to finish
-await claude("/__clear");
+await ai("/__clear");
 await panel.getByRole("button", { name: /What looks strongest/ }).click();
 await panel.getByText("Sources").waitFor();
 {
   const text = await panel.innerText();
-  check("an answer uses the looked-up numbers and shows its sources", /NABIL ranks first/.test(text) && /place 2/.test(text) && /Banks report higher deposits/.test(text), text.slice(-600));
-  const link = panel.locator('a[href="/c/NICA"]').last();
-  check("companies in an answer link to their page", (await link.count()) === 1);
-  const source = panel.getByRole("link", { name: "Banks report higher deposits" });
-  check("a source opens in a new tab without access to this one", (await source.getAttribute("target")) === "_blank" && /noopener/.test(await source.getAttribute("rel")));
-  const sent = await claude("/__requests");
-  const last = sent[0].messages.at(-1);
-  check("Claude is told the page and his stocks, apart from his words", last.role === "system" && /Signals page/.test(last.content) && /NABIL/.test(last.content) && sent[0].messages[0].content === "What looks strongest right now, and why?", JSON.stringify(sent[0].messages).slice(0, 400));
-  const parts = JSON.stringify([sent[0].system, sent[0].tools]);
-  check("instructions and tools are identical on every request, so they are cached", sent.length === 2 && sent.every((r) => JSON.stringify([r.system, r.tools]) === parts));
-  check("the news search is limited to listed sources", sent[0].tools.some((t) => t.type === "web_search_20260318" && t.max_uses <= 3 && t.allowed_domains.length > 3));
+  check("an answer uses the looked-up numbers and shows its sources", /NABIL ranks first/.test(text) && /place 2/.test(text) && /Banks report higher deposits/.test(text) && !/\[n\d/.test(text) && !/Check before/.test(text), text.slice(-600));
+  check("companies in an answer link to their page", (await panel.locator('a[href="/c/NICA"]').last().count()) === 1);
+  const source = panel.getByRole("link", { name: "source" });
+  check("a source opens in a new tab without access to this one", (await source.getAttribute("href")) === "https://english.onlinekhabar.com/deposits" && (await source.getAttribute("target")) === "_blank" && /noopener/.test(await source.getAttribute("rel")));
+  const sent = await ai("/__requests");
+  check("one question costs one request to the free AI", sent.length === 1 && sent[0].model === "model-a", `${sent.length} requests`);
+  const all = JSON.stringify(sent[0]);
+  check("no names are sent to it, and his stars only when he asks about them", !/Sanjeev|Drabid/i.test(all) && !/his_starred/.test(all.split("QUESTION")[0].split("DATA (")[1]));
+  const data = given(sent[0]);
+  check("it gets the market, the ranking and fresh market news only", data.market.indices.some((i) => i[0] === "NEPSE Index" && i[1] === 2623.56) && data.market.calls.buy > 0 && data.worst_in_ai_ranking.length === 8 && data.news.length === 2 && !/long ago|cricket/.test(data.news.join()), JSON.stringify(data.news));
   await shot("3-answer");
 }
 {
-  await claude("/__clear");
-  const text = await askAndWait("And the second one?");
-  const [sent] = await claude("/__requests");
-  check("a follow-up carries the conversation", /You asked: And the second one\?/.test(text) && sent.messages.map((m) => m.role).join() === "user,assistant,user,system");
+  await ai("/__clear");
+  const text = await askAndWait("And why the second one?");
+  const [sent] = await ai("/__requests");
+  check("a follow-up carries the conversation and looks up the same companies", /You asked: And why the second one\?/.test(text) && sent.messages.map((m) => m.role).join() === "system,user,assistant,user" && given(sent).companies_he_asks_about.map((c) => c.symbol).join() === "NABIL,NICA,GBIME", JSON.stringify(given(sent).companies_he_asks_about?.map((c) => c.symbol)));
 }
 {
-  const text = await askAndWait("Please use every tool");
-  check("every look-up works", /Read 5 results, 0 failed/.test(text), text.slice(-300));
-  const results = (await claude("/__requests")).at(-1).messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => b.type === "tool_result").map((b) => (typeof b.content === "string" ? b.content : b.content.map((c) => c.text).join("")));
-  const [market, company, history, record, screen] = results.map((r) => JSON.parse(r));
-  check("market look-up is complete", market.indices.some((i) => i.name === "NEPSE Index" && i.level === 2623.56) && market.calls.buy > 0 && market.largest_rises.length === 5, JSON.stringify(market).slice(0, 400));
-  check("company look-up is complete", company.symbol === "NABIL" && company.price.close > 0 && company.call.for.length > 0 && company.ai_ranking.place === 1 && company.ranges_80pct.length === 3 && company.last_day_brokers.trades === 120, JSON.stringify(company).slice(0, 600));
-  check("history look-up covers the months", history.rows.length >= 18 && history.rows[0].length === 4);
-  check("track record look-up has the test and the live results", record.ai_ranking_test.fifths["5"].rose > 0 && record.calls_test.length > 3 && record.ranges_live.length === 3);
-  check("a sector can be named loosely", screen.companies.length > 3 && screen.companies.every((c) => c.sector === "Hydro Power" && c.symbol !== "API"), JSON.stringify(screen).slice(0, 300));
-  const sizes = results.map((r) => r.length);
-  check("look-ups stay small enough to be cheap", Math.max(...sizes) < 12000, sizes.join());
+  await ai("/__clear");
+  await askAndWait("How did nabil do over the past years, and can I trust the calls?");
+  const [sent] = await ai("/__requests"), data = given(sent), [c] = data.companies_he_asks_about;
+  check("company look-up is complete", c.symbol === "NABIL" && c.price.close > 0 && c.call.for.length > 0 && c.ai_ranking.place === 1 && c.ranges_80pct.length === 3 && c.last_day_brokers.top_buyers[0] === 58, JSON.stringify(c).slice(0, 700));
+  check("history and track record are added when asked for", Object.keys(c.quarter_end_closes_corrected_for_bonus).length >= 6 && data.track_record.calls_test.length > 3 && data.track_record.price_ranges_live.length === 3);
+  check("news about the company comes first, unrelated news is left out", /announces a dividend/.test(data.news[0]) && !/unrelated/.test(data.news.join()), JSON.stringify(data.news));
+  check("a request stays small enough for the free service", JSON.stringify(sent).length < 40_000, `${JSON.stringify(sent).length} characters`);
+}
+{
+  await ai("/__clear");
+  await askAndWait("How are my stocks, and hydro?");
+  const data = given((await ai("/__requests"))[0]);
+  check("his stars and a sector are looked up when asked for", data.his_starred_companies[0][0] === "NABIL" && data["sector Hydro Power"].length > 3 && data["sector Hydro Power"].every((r) => r[1] === "Hydro Power"));
 }
 
 // ---------------------------------------------------------------- leaving and coming back
 await page.reload({ waitUntil: "load" });
 await page.getByRole("button", { name: "Open the assistant" }).click();
-await panel.getByText("Read 5 results").waitFor();
-check("the chat and the pass survive a reload, and the brief is no longer marked new", (await panel.innerText()).includes("And the second one?"));
+await panel.getByText("You asked: How are my stocks, and hydro?").waitFor();
+check("the chat and the pass survive a reload, and the brief is no longer marked new", (await panel.innerText()).includes("And why the second one?"));
 await page.keyboard.press("Escape");
 check("Escape closes it and returns to the button", (await panel.count()) === 0 && (await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Open the assistant");
 await page.getByRole("button", { name: "Open the assistant" }).click();
@@ -119,27 +122,31 @@ await panel.getByRole("button", { name: "More" }).click();
 const reminder = await context.request.get(`${BASE}${await panel.getByRole("link", { name: /daily reminder/ }).getAttribute("href")}`);
 check("the reminder is a calendar file", reminder.ok() && /text\/calendar/.test(reminder.headers()["content-type"]) && /RRULE:FREQ=WEEKLY/.test(await reminder.text()));
 await panel.getByRole("button", { name: "Clear this chat" }).click();
-check("the chat can be cleared", !(await panel.innerText()).includes("And the second one?") && (await page.evaluate(() => localStorage.getItem("nepse-assistant-chat-v1"))) === null);
+check("the chat can be cleared", !(await panel.innerText()).includes("And why the second one?") && (await page.evaluate(() => localStorage.getItem("nepse-assistant-chat-v1"))) === null);
 
 // ---------------------------------------------------------------- when things go wrong (second server)
 await page.goto(`${SECOND}/?brief=1`, { waitUntil: "load" });
 await panel.getByText("Daily brief").waitFor();
 check("the reminder's link opens the brief", true);
 {
-  const text = await askAndWait("Look up a wrong symbol");
-  check("a misspelt symbol and a wrong filter come back as corrections", /refused:.*No (company|listed)/.test(text.replace(/\n/g, " ")) && (text.match(/refused/g) ?? []).length === 2, text.slice(-400));
+  await ai("/__clear");
+  const text = await askAndWait("The first model is busy");
+  const sent = await ai("/__requests");
+  check("when one model's allowance is used up, the next one answers", /You asked: The first model is busy/.test(text) && sent.map((r) => r.model).join() === "model-a,model-b");
+}
+{
+  const text = await askAndWait("Everything is used up");
+  check("with no AI left he still gets the figures and the news", /reached its limit/.test(text) && /place 1 of/.test(text) && /NEPSE falls 65 points/.test(text) && (await panel.locator('a[href="/c/NABIL"]').count()) > 0, text.slice(-500));
+}
+{
+  const text = await askAndWait("Invent something");
+  check("figures that are not in the data are pointed out", /Check before relying on: Rs 98,765\.43, 77\.7%/.test(text), text.slice(-300));
 }
 {
   const text = await askAndWait("Show me something hostile");
   check("code in an answer is shown as words, never run", (await page.evaluate(() => window.hacked)) === undefined && /<script>/.test(text) && (await panel.locator("img, script, a[href^='javascript'], a[href^='//']").count()) === 0 && (await panel.locator('a[href="/signals"]').count()) === 1);
 }
-{
-  await claude("/__clear");
-  const text = await askAndWait("Go on forever");
-  const steps = (await claude("/__requests")).length;
-  check("a question that never ends is stopped", steps === 8 && /couldn't finish/.test(text), `${steps} requests; ${text.slice(-200)}`);
-}
-check("a declined question says so", /can't answer that one/.test(await askAndWait("Please refuse")));
+check("a declined question says so", /would not answer that one/.test(await askAndWait("Please refuse")));
 check("a cut answer says so", /cut short/.test(await askAndWait("Get cut off")));
 {
   const text = await askAndWait("Now drop the line");
@@ -148,15 +155,13 @@ check("a cut answer says so", /cut short/.test(await askAndWait("Get cut off")))
 {
   await ask("Answer slowly");
   await panel.getByText(/word word word/).waitFor();
-  const during = (await claude("/__open")).open;
+  const during = (await ai("/__open")).open;
   await panel.getByRole("button", { name: "Stop" }).click();
   await settled();
   await sleep(500);
-  check("Stop also stops Claude, so it costs nothing more", during === 1 && (await claude("/__open")).open === 0);
+  check("Stop also stops the AI", during === 1 && (await ai("/__open")).open === 0);
 }
 {
-  const text = await askAndWait("There is no credit left");
-  check("spent credit is explained", /credit has run out/.test(text), text.slice(-200));
   const limited = await askAndWait("One question too far");
   check("the ninth question in a minute is held back, and the question is kept", /a lot of questions/.test(limited) && /One question too far/.test(limited), limited.slice(-200));
 }

@@ -1,6 +1,6 @@
 // Who may use the assistant. The site itself has no login and stays public to anyone with
-// the address; the assistant spends money on every question and is meant for one reader, so
-// it asks once per device for a code. The code is the ASSISTANT_CODE environment variable;
+// the address; the assistant has a small free allowance and is meant for one reader, so it
+// asks once per device for a code. The code is the ASSISTANT_CODE environment variable;
 // what a device keeps is a signed expiry date, not the code. Changing the code signs every
 // device out.
 
@@ -20,7 +20,7 @@ export function usableCode(code: string | undefined): code is string {
 
 /** The assistant appears only when its key and a long enough code are both set in Vercel. */
 export function assistantReady(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY) && usableCode(process.env.ASSISTANT_CODE);
+  return Boolean(process.env.AI_API_KEY) && usableCode(process.env.ASSISTANT_CODE);
 }
 
 /** Spaces at the ends are forgiven (phones add them); nothing else is. */

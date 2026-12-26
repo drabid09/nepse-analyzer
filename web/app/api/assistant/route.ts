@@ -4,10 +4,9 @@ import { parseChatRequest, type ChatEvent } from "@/lib/chat";
 import { gate, reply } from "@/lib/gate";
 import { nepalNow } from "@/lib/market";
 
-export const maxDuration = 300;
+export const maxDuration = 180;
 
-// A brake on a runaway page or a shared code. The hard limit on spending is the monthly
-// limit set in the Claude Console (docs/ai-assistant.md).
+// A brake on a runaway page or a shared code, so the free daily allowance lasts.
 const PER_DAY = 100;
 const asked = new Map<string, number[]>();
 
@@ -32,7 +31,7 @@ export async function POST(request: Request) {
       await answer(chat, send, stop.signal);
       if (!stop.signal.aborted) controller.close();
     },
-    // He closed the page or pressed Stop: stop paying for the answer too.
+    // He closed the page or pressed Stop: stop the AI too.
     cancel() {
       stop.abort();
     },
