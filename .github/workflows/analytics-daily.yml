@@ -57,3 +57,11 @@ jobs:
           # A timer-started run skips work already done; one started by hand redoes it.
           RUN_BY_TIMER: ${{ inputs.timer && '1' || '' }}
         run: python scripts/analytics/daily_analytics.py
+
+      # After the calls, never before them: a problem here cannot hold the calls back.
+      - name: Rank the companies with the AI model
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          RUN_BY_TIMER: ${{ inputs.timer && '1' || '' }}
+        run: python scripts/analytics/ai_rank.py

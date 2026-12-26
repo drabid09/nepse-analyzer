@@ -41,14 +41,19 @@ declare
     'select count(*) from timer.plan',
     'select count(*) from timer.dispatches',
     'select timer.start(''watchdog.yml'')',
-    'select timer.check()'
+    'select timer.check()',
+    -- AI ranking: readable, but only the daily job writes it or runs its functions.
+    'update public.ai_ranks set score = 100',
+    'delete from public.ai_ranks',
+    'select * from public.ai_series(current_date - 30, array[1])',
+    'select public.score_ai_ranks(current_date)'
   ];
 begin
-  -- 1. Structure: 19 tables (15 from Phase 1, job_runs and price_adjustments
-  --    from Phase 2, quality_issues from Phase 3, feedback after launch), each
+  -- 1. Structure: 20 tables (15 from Phase 1, job_runs and price_adjustments
+  --    from Phase 2, quality_issues from Phase 3, feedback and ai_ranks after launch), each
   --    with row level security on.
   select count(*) into n from pg_tables where schemaname = 'public';
-  insert into check_results values ('19 tables exist', n = 19, n || ' found');
+  insert into check_results values ('20 tables exist', n = 20, n || ' found');
   select count(*) into n from pg_tables where schemaname = 'public' and not rowsecurity;
   insert into check_results values ('row level security is on everywhere', n = 0, n || ' tables without it');
   select count(*) into n from pg_policies
@@ -72,6 +77,11 @@ begin
   select count(*) into n from public.forecast_live_record;
   reset role;
   insert into check_results values ('public can read the live range record', true, n || ' horizons visible');
+  set local role anon;
+  select count(*) into n from public.ai_ranks;
+  select count(*) into n from public.ai_rank_record;
+  reset role;
+  insert into check_results values ('public can read the AI ranking and its record', true, n || ' fifths visible');
 
   -- 3. The public role cannot write, or call the jobs' helper functions. Each
   --    attempt must be refused. If one is ever allowed, the deliberate error

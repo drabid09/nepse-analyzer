@@ -43,6 +43,7 @@ TABLES: list[tuple[str, str, str | None, dict[str, str]]] = [
     ("floorsheet_daily", "company_id,date", "company_id,date", {}),
     ("signals", "company_id,date", "company_id,date", {}),
     ("forecasts", "company_id,made_on,horizon,model", "company_id,made_on,horizon,model", {}),
+    ("ai_ranks", "company_id,date", "company_id,date", {}),
     ("quality_issues", "id", "trade_date,company_id,check_name", {}),
     ("issues", "id", "company_name,issue_type,audience,open_date", {}),
     ("job_runs", "id", None, {}),

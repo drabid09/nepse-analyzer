@@ -14,6 +14,7 @@ const JOBS: Record<string, [string, string]> = {
   live: ["Live prices", "Every 5 minutes during trading, 11:00 to 15:00"],
   eod: ["End of day", "Final prices, floorsheet and indices after 15:00"],
   analytics: ["Calls and ranges", "After the end-of-day run, with data checks"],
+  ai_rank: ["AI ranking", "After the calls, each trading day"],
   watchdog: ["Watchdog", "Hourly on trading afternoons, daily otherwise"],
   backtest: ["Backtest", "Saturdays"],
   details: ["Company details", "About 110 companies a day"],

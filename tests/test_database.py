@@ -221,3 +221,28 @@ def test_forecast_live_record_counts_in_the_database(conn):
         conn.execute("reset role")
     assert got["1W"] == (2, 1)     # one inside, one outside; the unchecked one is not counted
     assert got["1M"] == (1, 1)
+
+
+def test_ai_ranks_are_scored_after_21_trading_days_corrected_for_a_bonus(conn):
+    ids = [conn.execute("insert into companies (symbol, name) values (%s, 'AI test') returning id", (s,)).fetchone()[0] for s in ("AIONE", "AITWO")]
+    days = [r[0] for r in conn.execute("select d::date from generate_series('2031-01-01'::date, '2031-02-28', '1 day') d where extract(isodow from d) < 6").fetchall()]
+    for i, day in enumerate(days):
+        conn.execute("insert into market_daily (date, is_final) values (%s, true)", (day,))
+        # AIONE rises 1 a day and doubles its shares on day 10; AITWO stops trading after day 15.
+        conn.execute("insert into daily_prices (company_id, date, close, prev_close, volume, adj_factor, source) values (%s, %s, %s, 100, 10, %s, 'test')",
+                     (ids[0], day, (100 + i) / (2 if i >= 10 else 1), 1 if i >= 10 else 0.5))
+        if i <= 15:
+            conn.execute("insert into daily_prices (company_id, date, close, volume, source) values (%s, %s, %s, 10, 'test')", (ids[1], day, 200 - i))
+    for cid, place, fifth in ((ids[0], 1, 5), (ids[1], 2, 1)):
+        conn.execute("insert into ai_ranks (company_id, date, score, place, ranked, fifth, model_version) values (%s, %s, %s, %s, 2, %s, 'test')",
+                     (cid, days[0], 100 // place, place, fifth))
+    assert conn.execute("select score_ai_ranks(%s)", (days[21],)).fetchone()[0] == 0       # one day too early
+    assert conn.execute("select score_ai_ranks(%s)", (days[22],)).fetchone()[0] == 2
+    got = dict(conn.execute("select company_id, result_21d from ai_ranks where date = %s", (days[0],)).fetchall())
+    assert got[ids[0]] == pytest.approx(122 / 101 - 1, abs=1e-6)                           # bought day 1, sold day 22
+    assert got[ids[1]] == pytest.approx(185 / 199 - 1, abs=1e-6)                           # its last price
+    record = {r[0]: r[1:] for r in conn.execute("select fifth, days, checked, average_pct, lead_pct, rose_pct from ai_rank_record").fetchall()}
+    assert record[5][:2] == (1, 1) and float(record[5][2]) == 20.79 and float(record[5][4]) == 100
+    assert float(record[5][3]) == pytest.approx(-float(record[1][3]), abs=0.011)           # leads are against the day's average
+    first, series = conn.execute("select first_date, series from ai_series(%s, %s)", (days[5], [ids[1]])).fetchone()
+    assert first == days[0] and len(series["close"]) == 11 and series["prev_close"][0] is None and series["adj_factor"][0] == 1
