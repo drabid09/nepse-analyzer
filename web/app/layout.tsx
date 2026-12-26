@@ -80,8 +80,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <p>
             Educational analysis, not financial advice. Calls and price ranges are produced by fixed rules from past prices; their measured
             track record is on the <Link href="/track-record" className="underline underline-offset-2">Track record</Link> page. Prices come from
-            NEPSE&apos;s website (unofficial), history before Nov 2026 from the open Aabishkar2/nepse-data dataset, and every close is checked against
-            Sharesansar. Times are Nepal time.
+            NEPSE&apos;s website (unofficial), history before Nov 2026 from the open Aabishkar2/nepse-data dataset, and closes are compared with
+            Sharesansar once it publishes the day. Times are Nepal time.
           </p>
         </footer>
         {data || failed ? <AutoRefresh open={failed || data?.f.session === "open"} renderedAt={renderedAt} /> : null}

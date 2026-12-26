@@ -16,6 +16,10 @@ Runs after the end-of-day job. For the latest final trading day it:
   4. fills in the outcome of forecasts whose date has passed, and prunes old
      daily rows.
 
+Sharesansar publishes a day's prices later than NEPSE, so the first run usually
+cannot make the independent comparison. The later runs of the day retry only
+that check (recheck_closes), and redo the calls if a close turns out to differ.
+
 Educational analysis, not financial advice.
 """
 
@@ -39,6 +43,7 @@ from common import JobError, JobRun, Supabase, now_npt, run, started_by_hand, wr
 MODEL_VERSION = "rules-v1"
 HISTORY_DAYS = 1100           # calendar days of prices loaded (about 3 years of trading)
 CHUNK = 40                    # companies per series request
+CHECK_SKIPPED = "independent check skipped"  # how a skipped comparison is recorded, and found again by recheck_closes
 CIRCUIT_ROUNDING = 0.005      # added to the day's limit (engine.circuit_limit) for rounding to the Rs 0.10 tick
 
 
@@ -155,10 +160,10 @@ def cross_check(rows: list[dict], companies: list[dict], trade_date: date, issue
         import sharesansar  # from scripts/ingest
         as_of, theirs = sharesansar.fetch_today()
     except (JobError, Exception) as exc:  # noqa: BLE001 - the check is optional
-        issues.add("cross_source", "info", f"independent check skipped: {str(exc)[:200]}")
+        issues.add("cross_source", "info", f"{CHECK_SKIPPED}: {str(exc)[:200]}")
         return {"checked": 0, "skipped": str(exc)[:200]}
     if as_of != trade_date:
-        issues.add("cross_source", "info", f"independent check skipped: Sharesansar is dated {as_of}, not {trade_date}")
+        issues.add("cross_source", "info", f"{CHECK_SKIPPED}: Sharesansar is dated {as_of}, not {trade_date}")
         return {"checked": 0, "skipped": f"Sharesansar dated {as_of}"}
     by_symbol = {r["symbol"]: r for r in theirs}
     symbol_of = {c["id"]: c["symbol"] for c in companies}
@@ -174,9 +179,36 @@ def cross_check(rows: list[dict], companies: list[dict], trade_date: date, issue
             mismatched.append(sym)
             issues.add("cross_source", "warning",
                        f"{sym}: our close {ours:.2f}, Sharesansar {other['close']:.2f}", r["company_id"])
-    if checked and len(mismatched) > 0.1 * checked:
+    if not checked:
+        issues.add("cross_source", "info", f"{CHECK_SKIPPED}: Sharesansar lists none of our companies")
+        return {"checked": 0, "skipped": "no companies in common"}
+    if not mismatched:
+        issues.add("cross_source", "info", f"independent check passed: all {checked} closes match Sharesansar")
+    if len(mismatched) > 0.1 * checked:
         issues.add("cross_source", "error", f"{len(mismatched)} of {checked} closes differ from Sharesansar: the day's data is doubtful")
     return {"checked": checked, "mismatched": len(mismatched), "examples": mismatched[:10]}
+
+
+def recheck_closes(db: Supabase, trade_date: date) -> bool:
+    """Retry the Sharesansar comparison if the day's earlier runs had to skip it.
+
+    Returns True when closes differ, so the day must be analysed again. When all match,
+    the recorded skip is replaced by the result; when Sharesansar is still not ready, the
+    skip stays and the next run tries again."""
+    day = trade_date.isoformat()
+    recorded = db.select("quality_issues", select="company_id,detail", trade_date=f"eq.{day}", check_name="eq.cross_source")
+    if not any(r["company_id"] is None and r["detail"].startswith(CHECK_SKIPPED) for r in recorded):
+        return False
+    companies, _ = universe(db)
+    rows = db.select_all("daily_prices", select="company_id,close", date=f"eq.{day}", is_final="eq.true", order="company_id")
+    late = Issues(trade_date)
+    result = cross_check(rows, companies, trade_date, late)
+    if result.get("mismatched"):
+        print(f"{result['mismatched']} of {result['checked']} closes for {day} differ from Sharesansar: analysing the day again.")
+        return True
+    db.upsert("quality_issues", late.rows, on_conflict="trade_date,company_id,check_name")
+    print(late.rows[0]["detail"])
+    return False
 
 
 def check_freshness(db: Supabase, trade_date: date, issues: Issues) -> None:
@@ -263,8 +295,9 @@ def main() -> None:
     check_freshness(db, trade_date, issues)
     done = db.select("signals", select="company_id", date=f"eq.{trade_date.isoformat()}", limit=1)
     if done and not forced and not issues.market_errors():
-        print(f"Signals for {trade_date} already exist. Nothing to do.")
-        return
+        print(f"Signals for {trade_date} already exist.")
+        if not recheck_closes(db, trade_date):
+            return
 
     run_log = JobRun(db, "analytics", trade_date=trade_date, source="database")
     try:
@@ -289,9 +322,10 @@ def analyse(db: Supabase, trade_date: date, issues: Issues) -> dict:
     market_errors = issues.market_errors()
     if market_errors:
         # No new calls on a doubtful day; the website shows the issue instead.
-        return {"rows": len(issues.rows), "message": f"no signals for {trade_date}: {market_errors[0]}",
+        # (Calls already published today, before a late check failed, stay under that warning.)
+        return {"rows": len(issues.rows), "message": f"no new signals for {trade_date}: {market_errors[0]}",
                 "details": {"facts": facts, "market_errors": market_errors},
-                "report": f"## Analytics {trade_date}\n\n- **No signals published.** {'; '.join(market_errors)}\n"}
+                "report": f"## Analytics {trade_date}\n\n- **No new signals published.** {'; '.join(market_errors)}\n"}
 
     ids = [c["id"] for c in companies]
     frames = load_frames(db, ids, trade_date - timedelta(days=HISTORY_DAYS))
@@ -386,6 +420,10 @@ def analyse(db: Supabase, trade_date: date, issues: Issues) -> dict:
     # appear, so the day's ranges must already be complete by then. The signals go in one
     # request (one transaction), so the website never sees half a day of calls.
     written = 0
+    if issues.by_company:
+        # A company that fails a late check may already have ranges from an earlier run today.
+        flagged = ",".join(str(cid) for cid in sorted(issues.by_company))
+        db.delete("forecasts", made_on=f"eq.{trade_date.isoformat()}", company_id=f"in.({flagged})")
     if forecasts:
         written += db.upsert("forecasts", forecasts, on_conflict="company_id,made_on,horizon,model")
     written += db.upsert("signals", signals, on_conflict="company_id,date", batch=max(len(signals), 1))

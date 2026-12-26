@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import JobError, NepseSource, Supabase, run  # noqa: E402
+from common import JobError, JobRun, NepseSource, Supabase, run  # noqa: E402
 
 
 def slugify(name: str) -> str:
@@ -84,8 +84,17 @@ def build_rows(companies: list[dict], securities: list[dict], sector_ids: dict[s
 
 def main() -> None:
     db = Supabase()
-    nepse = NepseSource()
+    run_log = JobRun(db, "companies")
+    try:
+        written, message = sync(db, NepseSource())
+    except JobError as exc:
+        run_log.finish("failed", str(exc))
+        raise
+    run_log.finish("ok", message, rows_written=written)
 
+
+def sync(db: Supabase, nepse: NepseSource) -> tuple[int, str]:
+    """Refresh the table. Returns the rows written and a line for the run log."""
     companies = nepse.call("getCompanyList")
     securities = nepse.call("getSecurityList")
     if not (isinstance(companies, list) and isinstance(securities, list)):
@@ -126,6 +135,7 @@ def main() -> None:
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as handle:
             handle.write(report)
+    return len(rows), f"{total} companies, {tradable} tradable"
 
 
 if __name__ == "__main__":

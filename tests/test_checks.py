@@ -165,3 +165,68 @@ def test_missing_end_of_day_is_noticed(monkeypatch, now, holiday, stale):
     issues = da.Issues(DAY)
     da.check_freshness(FakeDB(tables={"job_runs": runs}), DAY, issues)
     assert bool(issues.market_errors()) is stale
+
+
+# ---------------------------------------------------------------- the late comparison
+
+
+class WritableDB(FakeDB):
+    def upsert(self, table, rows, **kw):
+        self.calls.append(("upsert", table, rows))
+        return len(rows)
+
+    def delete(self, table, **params):
+        self.calls.append(("delete", table, params))
+
+
+def day_with(detail):
+    rows = [price(i, 100) for i in range(1, 21)]
+    db = WritableDB(tables={
+        "market_daily": [{"date": DAY.isoformat(), "scrips_traded": 20, "is_final": True}],
+        "signals": [{"company_id": 1, "date": DAY.isoformat()}],
+        "sectors": [], "companies": [{**c, "sector_id": None} for c in COMPANIES], "daily_prices": rows,
+        "quality_issues": [{"trade_date": DAY.isoformat(), "company_id": None, "check_name": "cross_source", "detail": detail}],
+    })
+    return db
+
+
+SKIPPED = "independent check skipped: Sharesansar is dated 2026-11-19, not 2026-11-20"
+
+
+def writes(db):
+    return [c for c in db.calls if c[0] in ("upsert", "delete")]
+
+
+def test_a_skipped_comparison_is_retried_and_its_result_recorded(sharesansar_agrees):
+    sharesansar_agrees["rows"] = [{"symbol": f"S{i}", "close": 100.0} for i in range(1, 21)]
+    db = day_with(SKIPPED)
+    assert da.recheck_closes(db, DAY) is False
+    (_, table, rows), = writes(db)
+    assert table == "quality_issues" and "all 20 closes match" in rows[0]["detail"]
+
+
+def test_a_comparison_already_made_is_not_repeated(monkeypatch):
+    monkeypatch.setattr(sharesansar, "fetch_today", lambda: pytest.fail("asked Sharesansar again"))
+    db = day_with("independent check passed: all 20 closes match Sharesansar")
+    assert da.recheck_closes(db, DAY) is False and writes(db) == []
+
+
+def test_sharesansar_still_a_day_behind_stays_recorded_as_skipped(monkeypatch):
+    monkeypatch.setattr(sharesansar, "fetch_today", lambda: (date(2026, 11, 19), []))
+    db = day_with(SKIPPED)
+    assert da.recheck_closes(db, DAY) is False
+    assert writes(db)[0][2][0]["detail"].startswith(da.CHECK_SKIPPED)  # so the next run tries again
+
+
+@pytest.mark.parametrize("their_close, analysed", [(100.0, False), (101.0, True)])
+def test_the_day_is_analysed_again_only_when_a_late_close_differs(monkeypatch, sharesansar_agrees, their_close, analysed):
+    sharesansar_agrees["rows"] = [{"symbol": f"S{i}", "close": their_close if i == 7 else 100.0} for i in range(1, 21)]
+    calls = []
+    monkeypatch.setattr(da, "Supabase", lambda: day_with(SKIPPED))
+    monkeypatch.setattr(da, "started_by_hand", lambda: False)
+    monkeypatch.setattr(da, "check_freshness", lambda *a: None)
+    monkeypatch.setattr(da, "JobRun", lambda *a, **k: type("Log", (), {"finish": lambda *a, **k: None})())
+    monkeypatch.setattr(da, "write_summary", lambda *_: None)
+    monkeypatch.setattr(da, "analyse", lambda *a: calls.append(a) or {"message": "", "rows": 0, "details": {}, "report": ""})
+    da.main()
+    assert bool(calls) is analysed

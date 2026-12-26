@@ -108,7 +108,7 @@ export default async function HealthPage() {
           <Title>How it works</Title>
           <div className="text-[14px] text-muted space-y-2 leading-relaxed max-w-[760px]">
             <p>Prices are read from NEPSE&apos;s website every 5 minutes during trading and finalised after the close, with the floorsheet and all 17 indices. History before November 2026 comes from the open Aabishkar2/nepse-data dataset. Bonus and right-share adjustments are detected from NEPSE&apos;s adjusted previous close.</p>
-            <p>Before any call is made, each day is checked: complete, within NEPSE&apos;s 10% daily limit, prices in a sensible order, and every close compared with Sharesansar. Calls come from fixed, published rules; their measured record is on the Track record page.</p>
+            <p>Before any call is made, each day is checked: complete, within NEPSE&apos;s 15% daily limit, and prices in a sensible order. Closes are then compared with Sharesansar once it has published the day, usually later the same day; if one differs, that company&apos;s call is withdrawn. Calls come from fixed, published rules; their measured record is on the Track record page.</p>
             <p>Source code and documentation: github.com/drabid09/nepse-analyzer. Educational analysis, not financial advice.</p>
           </div>
         </Card>

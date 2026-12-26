@@ -30,7 +30,7 @@ The rules live in one file, `scripts/analytics/engine.py`, used by both the dail
 | Daily price limit | A close further from NEPSE's previous close than the day's limit plus 0.5% for tick rounding. The limit is dated: 10% until 17 Apr 2026, 15% from 20 Apr 2026, when NEPSE's amended trading regulations took effect (`engine.circuit_limit`) | That company: no call |
 | Price order | Open or close outside the day's low-high range | That company: no call |
 | Pending adjustment | A possible bonus or right adjustment not yet confirmed | That company: no call until reviewed |
-| Independent source | Every close compared with Sharesansar's page for the same day (one request). Both start from NEPSE, so a difference means a fault in our pipeline | That company: no call; more than 10% different is a market-wide error |
+| Independent source | Every close compared with Sharesansar's page for the same day. Sharesansar publishes later than NEPSE, so runs after the calls are out retry this check until it succeeds (`recheck_closes`); the result is recorded either way. Both start from NEPSE, so a difference means a fault in our pipeline | That company: no call; more than 10% different is a market-wide error. Found late, a differing company's call and ranges are withdrawn; a market-wide error puts a warning over the calls already published |
 | Fallback prices | The day's prices came from the Sharesansar fallback | Recorded for information |
 
 A company with a failed check still gets a row in `signals`, with `data_ok = false`, the reason in `data_note`, and no buy or sell call. The website shows the reason instead of a call.
