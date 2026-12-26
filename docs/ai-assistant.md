@@ -46,7 +46,7 @@ The live record builds by itself: each ranking is scored 21 trading days later (
 | Model: features and ranking, plain numpy | `scripts/analytics/ai_model.py`, frozen model in `scripts/analytics/ai_model/model.json` |
 | Training and the test above, run by hand | `scripts/analytics/ai_train.py` |
 | Daily ranking, last step of the Analytics job (about 15:50) | `scripts/analytics/ai_rank.py` |
-| Tables, scoring and access rules | `supabase/migrations/20261226000100_ai_ranking.sql` |
+| Tables, scoring and access rules | `supabase/migrations/20261226000100_ai_ranking.sql`, `20261226000200_ai_rank_job.sql` |
 | Look-ups, instructions and the request to the AI | `web/lib/assistant.ts`, `web/app/api/assistant/` |
 | Which companies a question is about, reading the AI's stream, checking its figures | `web/lib/ask.ts` |
 | News | `web/lib/news.ts` |
@@ -66,7 +66,7 @@ The live record builds by itself: each ranking is scored 21 trading days later (
 
 The pop-up does not appear until all of this is done, and the rest of the site is unchanged until then.
 
-1. **Database, before merging.** In Supabase, SQL Editor, run `supabase/migrations/20261226000100_ai_ranking.sql`. The weekly backup includes the new table and fails if it is missing.
+1. **Database, before merging.** In Supabase, SQL Editor, run `supabase/migrations/20261226000100_ai_ranking.sql`, then `20261226000200_ai_rank_job.sql`. The weekly backup includes the new table and fails if it is missing; without the second file the Data health page cannot show the ranking's runs.
 2. **Free AI key.** In [Google AI Studio](https://aistudio.google.com/apikey), sign in and create an API key. No card is needed; some accounts are asked to verify a phone number. **Do not turn on billing for that project**: without billing Google cannot charge anything.
 3. **Vercel**, project, Settings, Environment Variables, for Production:
    - `AI_API_KEY`: the key. Never put it in a file or in chat.
