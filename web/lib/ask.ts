@@ -101,6 +101,43 @@ export function takeDeltas(buffer: string): Delta & { rest: string } {
   return { text, finish, failed, rest };
 }
 
+export type Outcome = "done" | "cut" | "declined" | "dropped" | "busy" | "key" | "failed";
+type Ask = (model: string, write: (text: string) => void, signal: AbortSignal) => Promise<Outcome>;
+
+/**
+ * Asks the models in order and passes on the words of the first one to speak. The next is asked when
+ * one fails, and also when nobody has said a word for `patience` ms: the free service is at times
+ * overloaded and simply silent. A slow model is not given up on, so whoever is first still answers.
+ */
+export function firstToSpeak(models: readonly string[], ask: Ask, write: (text: string) => void, signal: AbortSignal, patience: number): Promise<{ model: string | null; outcome: Outcome; busy: boolean }> {
+  return new Promise((resolve) => {
+    const asked: AbortController[] = [];
+    let speaker: number | null = null, waiting = 0, busy = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const stopAllBut = (i: number | null) => { clearTimeout(timer); asked.forEach((stop, j) => { if (j !== i) stop.abort(); }); };
+    const finish = (i: number | null, outcome: Outcome) => { stopAllBut(null); resolve({ model: i === null ? null : models[i], outcome, busy }); };
+    const next = () => {
+      clearTimeout(timer);
+      const i = asked.length, stop = new AbortController();
+      if (i >= models.length) return;
+      asked.push(stop);
+      waiting++;
+      timer = setTimeout(next, patience);
+      void ask(models[i], (text) => {
+        if (speaker === null) { speaker = i; stopAllBut(i); }
+        if (speaker === i) write(text);
+      }, AbortSignal.any([signal, stop.signal])).then((outcome) => {
+        waiting--;
+        if (speaker !== null && speaker !== i) return;
+        busy ||= outcome === "busy";
+        if (signal.aborted || (outcome !== "busy" && outcome !== "failed")) finish(i, outcome);
+        else if (asked.length < models.length) next();
+        else if (!waiting) finish(null, outcome);
+      });
+    };
+    next();
+  });
+}
+
 /** Turns the AI's news marks, [n3] or [n1, n4], into links; an unfinished mark at the end waits for more text. */
 export function linkMarks(buffer: string, news: readonly Source[], last = false): { text: string; rest: string; used: Source[] } {
   const open = last ? null : /(?:\s?\[(?:n[\d,\sn]*)?|\s)$/.exec(buffer);
@@ -121,9 +158,10 @@ const numbers = (text: string) => [...text.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map(
 /**
  * Prices and percentages in an answer that are nowhere in the data it was given, allowing for
  * rounding and for lakh and crore. A free model misquotes now and then; this catches it.
+ * `given` is the data itself, not its compact text: there [287,1.23] would read as one number.
  */
-export function strayFigures(answer: string, given: string): string[] {
-  const known = numbers(given);
+export function strayFigures(answer: string, given: object): string[] {
+  const known = numbers(JSON.stringify(given, null, 1));
   const matches = (n: number, places: number) => known.some((k) => [k, k / 100, k * 100, k / 1e5, k / 1e7].some((v) => Math.abs(v - n) <= Math.max(0.5 * 10 ** -places + 1e-9, v * 0.001)));
   const stray: string[] = [];
   for (const m of answer.replace(/\]\([^)]*\)/g, "]").matchAll(/(?:Rs\.?|रु\.?|NPR)\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?%/gi)) {

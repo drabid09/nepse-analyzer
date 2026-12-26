@@ -72,5 +72,10 @@ test("answers are laid out as paragraphs, headings and lists", () => {
   // Unfinished marks while an answer streams stay plain text; an unsafe link keeps only its words.
   assert.equal(layout("a **bo")[0].spans.map((s) => s.text).join(""), "a **bo");
   assert.deepEqual(layout("[x](javascript:1)")[0].spans, [{ text: "x" }]);
+  // *Slanted* words lose their stars; sums and unfinished marks keep them.
+  const said = (t: string) => layout(t).map((b) => b.spans.map((s) => s.text).join("")).join("|");
+  assert.equal(said("*Strength:* top ranked. *Risk:* swings"), "Strength: top ranked. Risk: swings");
+  assert.deepEqual(layout("*[NABIL](/c/NABIL)*")[0].spans, [{ text: "NABIL", href: "/c/NABIL" }]);
+  for (const t of ["2 * 3 * 4", "2*3*4", "an *unfinished", "a **bo"]) assert.equal(said(t), t);
   assert.deepEqual(layout(""), []);
 });

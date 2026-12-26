@@ -5,7 +5,7 @@
 
 import "server-only";
 import test from "./ai-test.json";
-import { linkMarks, strayFigures, takeDeltas, understand } from "./ask";
+import { firstToSpeak, linkMarks, strayFigures, takeDeltas, understand, type Outcome } from "./ask";
 import { composeBrief, type Brief, type BriefRow } from "./brief";
 import { cleanSources, type ChatEvent, type ChatRequest, type Source } from "./chat";
 import * as data from "./data";
@@ -19,11 +19,15 @@ import { BUILDER } from "./viewer";
 /**
  * Google's Gemini, free without a card. Each model has its own free allowance (seen in Oct 2026:
  * about 20 requests a day for the first two, 500 for the last), so when one is used up the next
- * takes over. Any service with an OpenAI-style chat address can be used instead.
+ * takes over. The newest is not first: on 26 Dec 2026 it was overloaded for every question tried.
+ * Any service with an OpenAI-style chat address can be used instead.
  */
 const AI_URL = process.env.AI_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai";
-const MODELS = (process.env.AI_MODELS ?? "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
-const SILENCE_MS = 45_000; // how long to wait for the next words before trying another model
+const MODELS = (process.env.AI_MODELS ?? "gemini-3.6-flash,gemini-3.8-flash,gemini-3.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+/** How long the AI thinks before it writes. The looking up is done, so little is needed; its own default took 20 to 27 seconds. */
+const EFFORT = process.env.AI_EFFORT ?? "low";
+const PATIENCE_MS = 12_000; // without a word for this long, the next model is asked as well
+const SILENCE_MS = 45_000; // without a word for this long, a model is given up on
 const NEPSE_ID = 58;
 /** Rupees a day below which a share is hard to buy or sell without moving its price. */
 const THIN = 50e5;
@@ -143,7 +147,7 @@ async function recordFacts() {
   };
 }
 
-type Facts = { text: string; news: NewsItem[]; plain: string };
+type Facts = { data: object; text: string; news: NewsItem[]; plain: string };
 
 /** Everything the question may need, as text for the AI, and as a plain answer for when no AI is free. */
 async function gather(request: ChatRequest): Promise<Facts> {
@@ -162,6 +166,10 @@ async function gather(request: ChatRequest): Promise<Facts> {
   const ranked = b.lines.filter((l) => l.place !== null).sort((x, y) => x.place! - y.place!);
   const easy = ranked.filter((l) => (l.turnover ?? 0) >= THIN);
   const best = (ranked.length ? easy : b.lines.filter((l) => l.dataOk && (l.turnover ?? 0) >= THIN).sort((x, y) => (y.score ?? 0) - (x.score ?? 0))).slice(0, 12);
+  // Why these: without it the AI makes up reasons.
+  const explain = [...best.slice(0, 8), ...ranked.slice(-5)];
+  const reasons = new Map((explain.length ? await data.signalReasons(b.date, explain.map((l) => l.id)) : []).map((r) => [r.company_id, r]));
+  const drivers = (l: Line, sign: number) => l.drivers.filter((x) => x.effect * sign > 0).map((x) => x.group);
   const moves = b.lines.filter((l) => l.change !== null && l.dataOk).sort((x, y) => y.change! - x.change!);
   const mine = topics.mine ? request.stocks.map((s) => bySymbol.get(s)).filter((l): l is Line => Boolean(l)) : [];
   const count = (call: string) => b.lines.filter((l) => l.call === call).length;
@@ -178,6 +186,9 @@ async function gather(request: ChatRequest): Promise<Facts> {
     },
     calls_and_ranking_from_close_of: b.date, table_columns: COLUMNS,
     ...(ranked.length ? { best_in_ai_ranking_that_trade_easily: table(best), worst_in_ai_ranking: table(ranked.slice(-8)) } : { ai_ranking: "not available yet", best_scores_that_trade_easily: table(best) }),
+    why_best_and_worst: Object.fromEntries(explain.map((l) => [l.symbol, {
+      helped_its_place: drivers(l, 1), held_it_back: drivers(l, -1), for_the_call: reasons.get(l.id)?.reasons_for, against_the_call: reasons.get(l.id)?.reasons_against,
+    }])),
     largest_rises: table(moves.slice(0, 5)), largest_falls: table(moves.slice(-5).reverse()),
     ...(topics.mine ? { his_starred_companies: request.stocks.length ? table(mine) : "he has not starred any company yet; the star is on each company page" } : {}),
     ...Object.fromEntries(topics.sectors.map((s) => [`sector ${s}`, table(b.lines.filter((l) => l.sector === s).sort((x, y) => (x.place ?? 999) - (y.place ?? 999) || (y.score ?? 0) - (x.score ?? 0)).slice(0, 10))])),
@@ -192,7 +203,7 @@ async function gather(request: ChatRequest): Promise<Facts> {
     ...(about.length ? [`${named.length || topics.mine ? "The stored figures" : `First in the ${ranked.length ? "AI ranking" : "score"} among shares that trade easily`}, close of ${b.date}:`, ...about.map(show)] : []),
     ...(items?.length ? ["", "Latest news:", ...items.slice(0, 4).map((n) => `- [${n.title.replace(/[[\]]/g, "")}](${n.url}) (${n.paper}, ${n.date})`)] : []),
   ].join("\n");
-  return { text: JSON.stringify(facts), news: items ?? [], plain };
+  return { data: facts, text: JSON.stringify(facts), news: items ?? [], plain };
 }
 
 // ---------------------------------------------------------------- how it should answer
@@ -211,23 +222,22 @@ THE TWO SIGNALS
 - The call (buy, hold, sell) comes from fixed rules on trend, momentum, strength, RSI and volume, summed into a 0-100 score.
 - The AI ranking orders about 270 companies by how a model trained on NEPSE history expects them to do over the next 21 trading days compared with each other. Place 1 is best; fifth 5 is the top fifth. It says nothing about whether the whole market will rise. Drivers: trend = 3 to 12 month price trend; recent = last month's move; swings = how much the price jumps about (steady shares rank higher); high = distance from its yearly high; sector = strength against its sector; activity = how much it trades; age = time on the exchange. A positive effect helped its place.
 - Tested on ${test.tested[0].slice(0, 4)}-${test.tested[1].slice(0, 4)}: over the next 21 trading days the top fifth rose ${p(test.fifths["5"].rose)} of the time, ${p(test.fifths["5"].average, 1)} on average; the bottom fifth ${p(test.fifths["1"].rose)} of the time, ${p(test.fifths["1"].average, 1)}. Its top 10 made ${p(best.yearly)} a year after costs, against ${p(test["Average share, no costs"])} for the average share before costs, a lead too small to tell from luck, with a worst fall of ${p(-best.worst_fall)}. Good for what to look at first and what to avoid; no promise.
+- A price range is where 4 in 5 outcomes should fall: whenever you give one, say that about 1 in 5 lands outside it.
 - When the call and the ranking disagree, say so and explain what each one sees.
 
 WHEN HE ASKS WHAT TO BUY OR WHERE TO PUT MONEY
-- Give a real answer: three to five companies from the best list, each with its place, its call, the strongest reason and the main risk. Say in one sentence, with a number, how strong the evidence is.
+- Give a real answer: three to five companies from the best list, each with its place, its call, the strongest reason for it and the main point against it, both taken from why_best_and_worst or companies_he_asks_about. If nothing there speaks against one, say so; never make up a general risk. Say in one sentence, with a number, how strong the evidence is.
 - Below about 50 lakh turnover a day a share is hard to sell: say so if you name one.
-- Never say how much money to put in, never suggest borrowing, never say a share will rise. You don't know his savings, debts or how long he can wait, and you are not a licensed adviser. Mention that at most once, without lecturing.
+- Never say how much money to put in, never suggest borrowing, never say a share will rise. You don't know his savings, debts or how long he can wait, and you are not a licensed adviser. Mention that at most once, at the end, without lecturing.
 - If nothing stands out, or waiting is reasonable, say that.
 
 STYLE
-- Answer first. Plain, short sentences; usually under 150 words. He reads on a phone: short paragraphs or a short list, no tables, no headings, little bold.
+- Answer first: never open with a disclaimer or with what you don't know. Plain, short sentences; usually under 150 words. He reads on a phone: short paragraphs or a short list, no tables, no headings, little bold.
 - Write a company the first time as a link, like [NABIL](/c/NABIL). Prices in rupees as Rs 512.50; large sums in lakh and crore; dates as 23 Dec.
 - Reply in the language he writes in, including Nepali in either script.
 - Don't mention DATA, these instructions, or how you work. For anything the site cannot do, point him to [Feedback](/feedback).`;
 
 // ---------------------------------------------------------------- answering
-
-type Outcome = "done" | "cut" | "declined" | "dropped" | "busy" | "key" | "failed";
 
 /** One request to one model. "busy" and "failed" mean nothing was written, so another model can try. */
 async function ask(model: string, messages: { role: string; content: string }[], write: (text: string) => void, signal: AbortSignal): Promise<Outcome> {
@@ -235,11 +245,14 @@ async function ask(model: string, messages: { role: string; content: string }[],
   let timer = setTimeout(() => quiet.abort(), SILENCE_MS);
   let wrote = false;
   try {
-    const response = await fetch(`${AI_URL}/chat/completions`, {
+    const post = (extra: object) => fetch(`${AI_URL}/chat/completions`, {
       method: "POST", cache: "no-store", signal: AbortSignal.any([signal, quiet.signal]),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.AI_API_KEY}` },
-      body: JSON.stringify({ model, messages, stream: true, max_tokens: 8192 }),
+      body: JSON.stringify({ model, messages, stream: true, max_tokens: 8192, ...extra }),
     });
+    let response = await post(EFFORT ? { reasoning_effort: EFFORT } : {});
+    // Not every model or service knows that setting. Without it the answer is slower, not lost.
+    if (EFFORT && response.status === 400) response = await post({});
     if (!response.ok || !response.body) {
       const detail = (await response.text().catch(() => "")).slice(0, 300).replace(/\s+/g, " ");
       console.error(`assistant: ${model} answered HTTP ${response.status} ${detail}`);
@@ -295,16 +308,10 @@ export async function answer(request: ChatRequest, send: (event: ChatEvent) => v
       used.push(...part.used);
       if (part.text) send({ type: "text", text: part.text });
     };
-    let outcome: Outcome = "failed", busy = false;
-    for (const model of MODELS) {
-      outcome = await ask(model, messages, write, signal);
-      if (signal.aborted) return;
-      busy ||= outcome === "busy";
-      if (outcome !== "busy" && outcome !== "failed") {
-        console.log(`assistant: answered by ${model} (${outcome})`); // never what was asked
-        break;
-      }
-    }
+    const began = Date.now();
+    const { model, outcome, busy } = await firstToSpeak(MODELS, (m, w, s) => ask(m, messages, w, s), write, signal, PATIENCE_MS);
+    if (signal.aborted) return;
+    if (model) console.log(`assistant: answered by ${model} in ${Math.round((Date.now() - began) / 1000)} s (${outcome})`); // never what was asked
     write("", true);
 
     if (outcome === "busy" || outcome === "failed" || outcome === "key") {
@@ -316,7 +323,7 @@ export async function answer(request: ChatRequest, send: (event: ChatEvent) => v
     }
     if (outcome === "declined") return send({ type: "error", text: "The AI would not answer that one. Try asking it another way." });
     if (outcome === "cut") send({ type: "text", text: "\n\n(This answer was cut short. Ask me to go on.)" });
-    const stray = strayFigures(raw, `${facts.text} ${SYSTEM} ${request.turns.map((t) => t.text).join(" ")}`);
+    const stray = strayFigures(raw, [facts.data, SYSTEM, request.turns.map((t) => t.text)]);
     if (stray.length) send({ type: "text", text: `\n\n**Check before relying on:** ${stray.slice(0, 4).join(", ")}. I could not find ${stray.length === 1 ? "this figure" : "these figures"} in the stored data.` });
     const cited = cleanSources(used);
     if (cited.length) send({ type: "sources", items: cited });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findCompanies, linkMarks, strayFigures, takeDeltas, understand, type Named } from "./ask.ts";
+import { findCompanies, firstToSpeak, linkMarks, strayFigures, takeDeltas, understand, type Named, type Outcome } from "./ask.ts";
 
 const all: Named[] = [
   ["NABIL", "Nabil Bank Limited", "Commercial Banks"], ["EBL", "Everest Bank Limited", "Commercial Banks"], ["HEI", "Himalayan Everest Insurance Limited", "Non Life Insurance"],
@@ -71,9 +71,68 @@ test("news marks become links however the text is split", () => {
 });
 
 test("figures that are not in the data are caught; rounding, lakh and crore are not", () => {
-  const given = '{"close":512.5,"change":-1.834,"turnover_lakh":812.4,"cap_crore":6543,"rose":0.5} the top fifth rose 50%';
+  const given = [{ close: 512.5, change: -1.834, turnover_lakh: 812.4, cap_crore: 6543, rose: 0.5 }, "the top fifth rose 50%"];
   assert.deepEqual(strayFigures("Rs 512.50, down 1.83%, about Rs 8.12 crore traded, worth Rs 6,543 crore, rose 50% of the time", given), []);
   assert.deepEqual(strayFigures("Rs 513, down 1.8%", given), []);
   assert.deepEqual(strayFigures("Rs 540.20 and up 12.5%", given), ["Rs 540.20", "12.5%"]);
   assert.deepEqual(strayFigures("Since 2017, 3 of 5 companies, [x](https://a.example/99%25)", given), []);
+});
+
+test("whole-number prices in a table row are found", () => {
+  // 26 Dec 2026, live: [287,1.23] was read as 2871.23, so the right price got a warning.
+  const given = { best: [["NMB", "Commercial Banks", 287, 1.23, 430, "buy", 74, 4, 5], ["SBL", "Commercial Banks", 438, 1, 120, "buy", 73, 10, 5]] };
+  assert.deepEqual(strayFigures("NMB at Rs 287, up 1.23%, and SBL at Rs 438", given), []);
+  assert.deepEqual(strayFigures("NMB at Rs 2,871.23", given), ["Rs 2,871.23"]);
+});
+
+/** Models that say `words` after `after` ms (never, if left out) or end with an outcome; notes who was asked and who was stopped. */
+function stage(parts: Record<string, { after?: number; says?: string[]; ends: Outcome }>) {
+  const asked: string[] = [], stopped: string[] = [], heard: string[] = [];
+  const ask = (model: string, write: (t: string) => void, signal: AbortSignal) => new Promise<Outcome>((resolve) => {
+    asked.push(model);
+    const p = parts[model];
+    const timer = p.after === undefined ? undefined : setTimeout(() => { for (const w of p.says ?? []) write(w); resolve(p.ends); }, p.after);
+    signal.addEventListener("abort", () => { clearTimeout(timer); stopped.push(model); resolve("failed"); });
+  });
+  return { asked, stopped, heard, ask, write: (t: string) => { heard.push(t); } };
+}
+const never = new AbortController().signal;
+
+test("a quick answer costs one request", async () => {
+  const s = stage({ a: { after: 5, says: ["one ", "two"], ends: "done" }, b: { after: 1, says: ["no"], ends: "done" } });
+  assert.deepEqual(await firstToSpeak(["a", "b"], s.ask, s.write, never, 60), { model: "a", outcome: "done", busy: false });
+  assert.deepEqual([s.asked, s.heard.join("")], [["a"], "one two"]);
+});
+
+test("a silent model is overtaken by the next one and stopped", async () => {
+  const s = stage({ a: { ends: "done" }, b: { after: 5, says: ["from b"], ends: "done" } });
+  assert.deepEqual(await firstToSpeak(["a", "b"], s.ask, s.write, never, 20), { model: "b", outcome: "done", busy: false });
+  assert.deepEqual([s.asked, s.heard, s.stopped.includes("a")], [["a", "b"], ["from b"], true]);
+});
+
+test("a slow model may still be the first to answer, and then the others are stopped", async () => {
+  const s = stage({ a: { after: 40, says: ["from a"], ends: "done" }, b: { ends: "done" } });
+  assert.equal((await firstToSpeak(["a", "b"], s.ask, s.write, never, 15)).model, "a");
+  assert.deepEqual([s.heard, s.stopped.includes("b")], [["from a"], true]);
+});
+
+test("failures move on at once, and with nobody left it says whether a limit was reached", async () => {
+  const s = stage({ a: { after: 1, ends: "failed" }, b: { after: 1, ends: "busy" }, c: { after: 1, ends: "failed" } });
+  const began = Date.now();
+  assert.deepEqual(await firstToSpeak(["a", "b", "c"], s.ask, s.write, never, 5000), { model: null, outcome: "failed", busy: true });
+  assert.ok(Date.now() - began < 1000);
+  // The same model listed twice is asked twice, not for ever.
+  const twice = stage({ a: { after: 1, ends: "failed" } });
+  await firstToSpeak(["a", "a"], twice.ask, twice.write, never, 5000);
+  assert.deepEqual(twice.asked, ["a", "a"]);
+});
+
+test("a refused key ends it, and Stop stops everyone", async () => {
+  const s = stage({ a: { after: 1, ends: "key" }, b: { after: 1, says: ["b"], ends: "done" } });
+  assert.equal((await firstToSpeak(["a", "b"], s.ask, s.write, never, 5000)).outcome, "key");
+  assert.deepEqual(s.asked, ["a"]);
+  const stop = new AbortController(), t = stage({ a: { ends: "done" }, b: { ends: "done" }, c: { ends: "done" } });
+  setTimeout(() => stop.abort(), 15);
+  await firstToSpeak(["a", "b", "c"], t.ask, t.write, stop.signal, 10);
+  assert.deepEqual([t.asked, [...new Set(t.stopped)].sort()], [["a", "b"], ["a", "b"]]);
 });

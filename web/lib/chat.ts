@@ -114,13 +114,15 @@ export function safeHref(href: string): string | null {
 
 function spans(line: string): Span[] {
   const out: Span[] = [];
-  const pattern = /\[([^\]\n]+)\]\(([^()\s]+)\)|\*\*([^*\n]+)\*\*/g;
+  const pattern = /\[([^\]\n]+)\]\(([^()\s]+)\)|\*\*([^*\n]+)\*\*|(?<![*\w])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![*\w])/g;
   let at = 0;
   for (const m of line.matchAll(pattern)) {
     if (m.index > at) out.push({ text: line.slice(at, m.index) });
     if (m[3] !== undefined) {
       // A link may sit inside bold text: **[NABIL](/c/NABIL)**
       out.push(...spans(m[3]).map((s) => ({ ...s, bold: true })));
+    } else if (m[4] !== undefined) {
+      out.push(...spans(m[4])); // *slanted* text is shown plain, without its stars
     } else {
       const href = safeHref(m[2]);
       const bold = /^\*\*(.+)\*\*$/.exec(m[1]);
