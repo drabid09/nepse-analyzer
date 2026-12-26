@@ -75,6 +75,15 @@ export function understand(question: string, earlier: string, all: readonly Name
   };
 }
 
+/** Words that show a question is Nepali in Latin letters. Not "mero": it is also a company and an app. */
+const NEPALI = /\b(ch?ha|ch?haina|kasto|kati|kun|kina|kaha|kahile|ramro|kinn[aeu]|bechn[aeu]|garn[aeu]|hola|hunch?ha|hun[dn]aina|thiyo|bhayo|bhane(ko)?|a[ih]ile|arko|mahina|aaja|bholi|hijo|malai|tapai|paisa|lagani|nafa|pugch?ha|badhch?ha|ghatch?ha|dekhinch?ha)\b/i;
+
+/** The language to answer in, spelled out: the lighter model answers Nepali questions in English otherwise. */
+export function answerIn(question: string): string {
+  if (/[\u0900-\u097f]/.test(question)) return "Nepali in Devanagari";
+  return NEPALI.test(question) ? "Nepali in Latin letters, as he writes it" : "the language of the question";
+}
+
 // ---------------------------------------------------------------- the AI's stream
 
 export type Delta = { text: string; finish: string | null; failed: boolean };
@@ -138,15 +147,22 @@ export function firstToSpeak(models: readonly string[], ask: Ask, write: (text: 
   });
 }
 
-/** Turns the AI's news marks, [n3] or [n1, n4], into links; an unfinished mark at the end waits for more text. */
+/** The models in the order to ask them: those that failed or were too slow within `rest` ms come last. */
+export function freshFirst(models: readonly string[], failedAt: ReadonlyMap<string, number>, rest: number, now = Date.now()): string[] {
+  const tired = (m: string) => now - (failedAt.get(m) ?? -Infinity) < rest;
+  return [...models.filter((m) => !tired(m)), ...models.filter(tired)];
+}
+
+/** Turns the AI's news marks, [n3], [n1, n4] or [n3, 25 Dec], into links; an unfinished mark at the end waits for more text. */
 export function linkMarks(buffer: string, news: readonly Source[], last = false): { text: string; rest: string; used: Source[] } {
-  const open = last ? null : /(?:\s?\[(?:n[\d,\sn]*)?|\s)$/.exec(buffer);
+  const open = last ? null : /(?:\s?\[(?:n(?:\d[^[\]\n]{0,40})?)?|\s)$/.exec(buffer);
   const ready = open ? buffer.slice(0, open.index) : buffer;
   const used: Source[] = [];
-  const text = ready.replace(/\s?\[(n\d+(?:\s*,\s*n\d+)*)\]/g, (_, marks: string) => {
-    const cited = marks.split(",").map((m) => news[Number(m.trim().slice(1)) - 1]).filter(Boolean);
+  const text = ready.replace(/\s?\[(n\d[^[\]\n]{0,40})\]/g, (_, mark: string) => {
+    const cited = [...mark.matchAll(/\bn(\d+)\b/g)].map((m) => news[Number(m[1]) - 1]).filter(Boolean);
+    const words = mark.split(/[,;|]/).map((w) => w.replace(/\bn\d+\b/g, "").trim()).filter(Boolean).join(", "); // often the date
     used.push(...cited);
-    return cited.map((s) => ` ([source](${s.url}))`).join("");
+    return (words ? ` (${words})` : "") + cited.map((s) => ` ([source](${s.url}))`).join("");
   });
   return { text, rest: open ? buffer.slice(open.index) : "", used };
 }

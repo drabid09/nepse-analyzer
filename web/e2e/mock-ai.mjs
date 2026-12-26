@@ -24,7 +24,7 @@ function play(question, data) {
   if (q.includes("strongest")) {
     const best = data.best_in_ai_ranking_that_trade_easily.slice(0, 3);
     const n = data.news.findIndex((x) => x.includes("deposits")) + 1;
-    return { text: `**${best[0][0]} ranks first**, from the close of ${data.calls_and_ranking_from_close_of}.\n\n${best.map((r) => `- [${r[0]}](/c/${r[0]}): place ${r[7]}, call **${r[5]}**, Rs ${r[2]}\n`).join("")}\nBanks reported higher deposits this month [n${n}]. The top fifth rose 50% of the time in tests.` };
+    return { text: `**${best[0][0]} ranks first**, from the close of ${data.calls_and_ranking_from_close_of}.\n\n${best.map((r) => `- [${r[0]}](/c/${r[0]}): place ${r[7]}, call **${r[5]}**, Rs ${r[2]}\n`).join("")}\nBanks reported higher deposits [n${n}, 25 Dec]. The top fifth rose 50% of the time in tests.` };
   }
   if (q.includes("invent")) return { text: "It trades at Rs 98,765.43 and rose 77.7% this week." };
   if (q.includes("refuse")) return { text: "", finish: "content_filter" };
@@ -58,7 +58,7 @@ http.createServer(async (req, res) => {
   requests.push(body);
   const roles = body.messages.map((m) => m.role).join();
   if (!body.stream || !/^system,user(,assistant,user)*$/.test(roles)) { console.error("REFUSED:", roles); return fail(400, `bad request: ${roles}`, "INVALID_ARGUMENT"); }
-  const [, given, question] = /^DATA [^\n]*:\n([\s\S]*)\n\nQUESTION:\n([\s\S]*)$/.exec(body.messages.at(-1).content);
+  const [, given, question] = /^DATA [^\n]*:\n([\s\S]*)\n\nQUESTION[^\n]*:\n([\s\S]*)$/.exec(body.messages.at(-1).content);
   if (question.includes("used up") || (question.includes("first model") && body.model === "model-a")) return fail(429, "You exceeded your current quota", "RESOURCE_EXHAUSTED");
   if (question.includes("bad key")) return fail(400, "Please pass a valid API key", "INVALID_ARGUMENT");
   if (question.includes("unknown setting") && body.reasoning_effort) return fail(400, "Unknown name \"reasoning_effort\"", "INVALID_ARGUMENT");
