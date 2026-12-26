@@ -56,7 +56,8 @@ The live record builds by itself: each ranking is scored 21 trading days later (
 
 - **The brief** is put together by fixed rules from stored data. It costs nothing and cannot misquote a number: the index, his starred companies and what changed for them, the top of the ranking, calls that changed, and any data problem.
 - **The chat** runs on Google's Gemini, on its free service. The site itself looks up what a question needs (the market, the ranking, the companies named, his starred companies, a sector, history, the track record, news) and sends it with the question in **one request**. An AI that does its own looking up needs two to four requests a question, which would use up the free allowance after a few questions.
-- **When one model's free allowance is used up, the next takes over**: `gemini-3.8-flash`, then `gemini-3.6-flash`, then the lighter `gemini-3.5-flash-lite`.
+- **When one model's free allowance is used up, the next takes over**: `gemini-3.6-flash`, then `gemini-3.8-flash`, then the lighter `gemini-3.5-flash-lite`. The same happens when a model fails or says nothing for 12 seconds; the first one to speak is used and the others are stopped, so a slow answer can use up a request of two models. The newest model is not first because it was overloaded for all four questions tried on 26 Dec 2026.
+- **It is told to think briefly** (`reasoning_effort: low`), because the looking up is already done. `AI_EFFORT` changes this; empty leaves the model's own setting.
 - **When no AI is left, he still gets an answer**: the figures and headlines that were looked up, without the AI's words.
 - **Figures are checked.** A price or percentage in an answer that is not in the data it was given is pointed out under the answer. This catches invented numbers, not a right number used wrongly.
 - **News** comes from the free feeds of Onlinekhabar (English) and The Himalayan Times: headline, date and first sentences, with a link. Merolagani, NepseAlpha and papers that refuse AI use are left out.
@@ -83,8 +84,8 @@ Google no longer publishes the free limits; it shows them for your own key at [A
 
 | Model | Requests a day | Requests a minute |
 |---|---|---|
-| `gemini-3.8-flash` | 20 | 5 |
 | `gemini-3.6-flash` | 20 | 5 |
+| `gemini-3.8-flash` | 20 | 5 |
 | `gemini-3.5-flash-lite` | 500 | 15 |
 
 So roughly 40 questions a day get the stronger models, and the rest the lighter one. The day starts again at midnight in California, 12:45 or 13:45 in Nepal. The site's own brake is 8 questions a minute and 100 a day.
@@ -103,10 +104,12 @@ Google can change or end the free service. Any service with an OpenAI-style chat
 
 - `tests/test_ai_rank.py` and `tests/test_database.py`: the ranking, its scoring and the access rules, on a real Postgres in CI.
 - `web/lib/*.test.ts`: the code and pass, the chat format, the brief.
-- `web/e2e/assistant.mjs`: click-through against a stand-in for the AI and the news feeds (`web/e2e/mock-ai.mjs`), including used-up allowances, refusals, dropped connections, invented figures, hostile text and guessing the code.
+- `web/e2e/assistant.mjs`: click-through against a stand-in for the AI and the news feeds (`web/e2e/mock-ai.mjs`), including used-up allowances, silent models, refusals, dropped connections, invented figures, hostile text and guessing the code.
 - Tried by hand on 26 Dec 2026: the live news feeds, and finding companies by name in the live table (268 of 271; the other three need their symbol).
 
-**Not tested: real answers from Gemini.** There was no key on the computer it was built on. After set-up, ask it a few questions you know the answer to before handing over the code.
+- Tried live on 26 Dec 2026 with real answers from Gemini: two banks compared, the week's news, what to buy, and a question in Nepali about next month's price. The prices, calls, scores, trends and price levels were checked against the company pages and the news figures against the papers' feeds, and all were right. What needed fixing: answers took 25 to 73 seconds, right whole-number prices got a "check before relying on" note, and the reasons for shares to buy were general ones, because the reasons were not in what it was given.
+
+After changing the model, the instructions or the data it gets, ask it a few questions you know the answer to.
 
 ## Retraining
 

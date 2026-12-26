@@ -61,12 +61,14 @@ http.createServer(async (req, res) => {
   const [, given, question] = /^DATA [^\n]*:\n([\s\S]*)\n\nQUESTION:\n([\s\S]*)$/.exec(body.messages.at(-1).content);
   if (question.includes("used up") || (question.includes("first model") && body.model === "model-a")) return fail(429, "You exceeded your current quota", "RESOURCE_EXHAUSTED");
   if (question.includes("bad key")) return fail(400, "Please pass a valid API key", "INVALID_ARGUMENT");
+  if (question.includes("unknown setting") && body.reasoning_effort) return fail(400, "Unknown name \"reasoning_effort\"", "INVALID_ARGUMENT");
   const part = play(question, JSON.parse(given));
 
   open++;
   let gone = false;
   res.on("close", () => { gone = true; open--; });
   res.writeHead(200, { "Content-Type": "text/event-stream" });
+  if (question.includes("goes silent") && body.model === "model-a") return res.flushHeaders();
   const send = (delta, finish_reason = null) => res.write(`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", model: body.model, choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
   // Small pieces, so marks and links arrive split.
   for (const t of part.text.match(/[\s\S]{1,7}/g) ?? []) {

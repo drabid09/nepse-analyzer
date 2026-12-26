@@ -35,13 +35,13 @@ page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
 const panel = page.getByRole("dialog", { name: "Assistant" });
 const box = panel.getByLabel("Your question");
 const shot = async (name, p = page) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` }); };
-const settled = () => panel.getByRole("button", { name: "Send" }).waitFor();
+const settled = (timeout) => panel.getByRole("button", { name: "Send" }).waitFor(timeout ? { timeout } : {});
 /** A request made by the page itself, so with its pass: test tools do not send secure cookies over plain http. */
 const fromPage = (path, body) => page.evaluate(async ([path, body]) => (await fetch(path, { method: "POST", body })).status, [path, body]);
 /** The data the site put in front of a question. */
 const given = (request) => JSON.parse(/^DATA [^\n]*:\n([\s\S]*)\n\nQUESTION:/.exec(request.messages.at(-1).content)[1]);
 const ask = async (q) => { await box.fill(q); await box.press("Enter"); };
-const askAndWait = async (q) => { await ask(q); await sleep(150); await settled(); return panel.innerText(); };
+const askAndWait = async (q, timeout) => { await ask(q); await sleep(150); await settled(timeout); return panel.innerText(); };
 
 // ---------------------------------------------------------------- the door
 await page.goto(`${BASE}/c/NABIL`, { waitUntil: "load" });
@@ -81,11 +81,11 @@ await panel.getByText("Sources").waitFor();
   const source = panel.getByRole("link", { name: "source" });
   check("a source opens in a new tab without access to this one", (await source.getAttribute("href")) === "https://english.onlinekhabar.com/deposits" && (await source.getAttribute("target")) === "_blank" && /noopener/.test(await source.getAttribute("rel")));
   const sent = await ai("/__requests");
-  check("one question costs one request to the free AI", sent.length === 1 && sent[0].model === "model-a", `${sent.length} requests`);
+  check("one question costs one request to the free AI, asked to think briefly", sent.length === 1 && sent[0].model === "model-a" && sent[0].reasoning_effort === "low", `${sent.length} requests`);
   const all = JSON.stringify(sent[0]);
   check("no names are sent to it, and his stars only when he asks about them", !/Sanjeev|Drabid/i.test(all) && !/his_starred/.test(all.split("QUESTION")[0].split("DATA (")[1]));
   const data = given(sent[0]);
-  check("it gets the market, the ranking and fresh market news only", data.market.indices.some((i) => i[0] === "NEPSE Index" && i[1] === 2623.56) && data.market.calls.buy > 0 && data.worst_in_ai_ranking.length === 8 && data.news.length === 2 && !/long ago|cricket/.test(data.news.join()), JSON.stringify(data.news));
+  check("it gets the market, the ranking and fresh market news only", data.market.indices.some((i) => i[0] === "NEPSE Index" && i[1] === 2623.56) && data.market.calls.buy > 0 && data.worst_in_ai_ranking.length === 8 && data.why_best_and_worst.NABIL.helped_its_place.length > 0 && data.why_best_and_worst.NABIL.for_the_call.length > 0 && data.news.length === 2 && !/long ago|cricket/.test(data.news.join()), JSON.stringify(data.news));
   await shot("3-answer");
 }
 {
@@ -102,6 +102,18 @@ await panel.getByText("Sources").waitFor();
   check("history and track record are added when asked for", Object.keys(c.quarter_end_closes_corrected_for_bonus).length >= 6 && data.track_record.calls_test.length > 3 && data.track_record.price_ranges_live.length === 3);
   check("news about the company comes first, unrelated news is left out", /announces a dividend/.test(data.news[0]) && !/unrelated/.test(data.news.join()), JSON.stringify(data.news));
   check("a request stays small enough for the free service", JSON.stringify(sent).length < 40_000, `${JSON.stringify(sent).length} characters`);
+}
+// Here because each test server takes 8 questions a minute, like the real one.
+{
+  await ai("/__clear");
+  const text = await askAndWait("The first one goes silent", 20_000), sent = await ai("/__requests");
+  await page.waitForTimeout(300);
+  check("when a model says nothing, the next one is asked and the silent one is stopped", /You asked: The first one goes silent/.test(text) && sent.map((r) => r.model).join() === "model-a,model-b" && (await ai("/__open")).open === 0, text.slice(-300));
+}
+{
+  await ai("/__clear");
+  const text = await askAndWait("Try an unknown setting"), sent = await ai("/__requests");
+  check("a service that does not know the thinking setting is asked again without it", /You asked: Try an unknown setting/.test(text) && sent.map((r) => `${r.model} ${r.reasoning_effort}`).join() === "model-a low,model-a undefined", JSON.stringify(sent.map((r) => [r.model, r.reasoning_effort])));
 }
 {
   await ai("/__clear");

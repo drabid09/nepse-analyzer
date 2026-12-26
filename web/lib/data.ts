@@ -102,6 +102,9 @@ export async function latestSignalDate(): Promise<string | null> {
 // pages in different orders and a row can be counted twice or missed.
 export const signalsOn = (date: string) =>
   rest<SignalLite>("signals", { select: "company_id,date,recommendation,score,confidence,trend_short,rsi_14,close,data_ok,data_note", date: `eq.${date}`, order: "company_id" }, { all: true, revalidate: DAILY });
+/** What speaks for and against the calls of a few companies. */
+export const signalReasons = (date: string, companyIds: number[]) =>
+  rest<Pick<Signal, "company_id" | "reasons_for" | "reasons_against">>("signals", { select: "company_id,reasons_for,reasons_against", date: `eq.${date}`, company_id: `in.(${companyIds.join(",")})`, order: "company_id" }, { revalidate: DAILY });
 export const forecastsOn = (date: string, horizon = "1M") =>
   rest<Forecast>("forecasts", { select: "company_id,horizon,low,mid,high,reliable,target_date,base_close", made_on: `eq.${date}`, horizon: `eq.${horizon}`, model: "eq.ensemble", order: "company_id" }, { all: true, revalidate: DAILY });
 
