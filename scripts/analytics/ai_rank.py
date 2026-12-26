@@ -23,6 +23,7 @@ from common import JobError, JobRun, Supabase, run, started_by_hand, write_summa
 from daily_analytics import CHUNK, latest_final_day, universe  # noqa: E402
 
 COLUMNS = ("high", "low", "close", "prev_close", "volume", "adj_factor")
+NEPSE_INDEX_ID = 58
 MIN_RANKED = 30                            # fewer than this is a data problem, not a ranking
 
 
@@ -40,9 +41,10 @@ def load_prices(db: Supabase, ids: list[int], since: date) -> tuple[dict[str, pd
 
 def load_index(db: Supabase, since: date) -> pd.Series:
     """NEPSE Index closes: the trading calendar, and the market's own trend."""
-    index_id = db.select("indices", select="id", code="eq.NEPSE", limit=1)[0]["id"]
-    rows = db.select_all("index_daily", select="date,close", index_id=f"eq.{index_id}", is_final="eq.true",
+    rows = db.select_all("index_daily", select="date,close", index_id=f"eq.{NEPSE_INDEX_ID}", is_final="eq.true",
                          date=f"gte.{since.isoformat()}", order="date")
+    if not rows:
+        raise JobError(f"no NEPSE Index closes stored since {since}")
     return pd.Series([float(r["close"]) for r in rows], index=pd.to_datetime([r["date"] for r in rows]), dtype="float64")
 
 
