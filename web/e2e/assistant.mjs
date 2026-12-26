@@ -39,7 +39,7 @@ const settled = (timeout) => panel.getByRole("button", { name: "Send" }).waitFor
 /** A request made by the page itself, so with its pass: test tools do not send secure cookies over plain http. */
 const fromPage = (path, body) => page.evaluate(async ([path, body]) => (await fetch(path, { method: "POST", body })).status, [path, body]);
 /** The data the site put in front of a question. */
-const given = (request) => JSON.parse(/^DATA [^\n]*:\n([\s\S]*)\n\nQUESTION:/.exec(request.messages.at(-1).content)[1]);
+const given = (request) => JSON.parse(/^DATA [^\n]*:\n([\s\S]*)\n\nQUESTION[^\n]*:/.exec(request.messages.at(-1).content)[1]);
 const ask = async (q) => { await box.fill(q); await box.press("Enter"); };
 const askAndWait = async (q, timeout) => { await ask(q); await sleep(150); await settled(timeout); return panel.innerText(); };
 
@@ -76,7 +76,7 @@ await panel.getByRole("button", { name: /What looks strongest/ }).click();
 await panel.getByText("Sources").waitFor();
 {
   const text = await panel.innerText();
-  check("an answer uses the looked-up numbers and shows its sources", /NABIL ranks first/.test(text) && /place 2/.test(text) && /Banks report higher deposits/.test(text) && !/\[n\d/.test(text) && !/Check before/.test(text), text.slice(-600));
+  check("an answer uses the looked-up numbers and shows its sources", /NABIL ranks first/.test(text) && /place 2/.test(text) && /Banks reported higher deposits \(25 Dec\) \(source\)/.test(text) && /Banks report higher deposits/.test(text) && !/\[n\d/.test(text) && !/Check before/.test(text), text.slice(-600));
   check("companies in an answer link to their page", (await panel.locator('a[href="/c/NICA"]').last().count()) === 1);
   const source = panel.getByRole("link", { name: "source" });
   check("a source opens in a new tab without access to this one", (await source.getAttribute("href")) === "https://english.onlinekhabar.com/deposits" && (await source.getAttribute("target")) === "_blank" && /noopener/.test(await source.getAttribute("rel")));
@@ -113,7 +113,7 @@ await panel.getByText("Sources").waitFor();
 {
   await ai("/__clear");
   const text = await askAndWait("Try an unknown setting"), sent = await ai("/__requests");
-  check("a service that does not know the thinking setting is asked again without it", /You asked: Try an unknown setting/.test(text) && sent.map((r) => `${r.model} ${r.reasoning_effort}`).join() === "model-a low,model-a undefined", JSON.stringify(sent.map((r) => [r.model, r.reasoning_effort])));
+  check("the next question goes straight to the model that answered; one that does not know the thinking setting is asked again without it", /You asked: Try an unknown setting/.test(text) && sent.map((r) => `${r.model} ${r.reasoning_effort}`).join() === "model-b low,model-b undefined", JSON.stringify(sent.map((r) => [r.model, r.reasoning_effort])));
 }
 {
   await ai("/__clear");

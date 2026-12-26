@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findCompanies, firstToSpeak, linkMarks, strayFigures, takeDeltas, understand, type Named, type Outcome } from "./ask.ts";
+import { answerIn, findCompanies, firstToSpeak, freshFirst, linkMarks, strayFigures, takeDeltas, understand, type Named, type Outcome } from "./ask.ts";
 
 const all: Named[] = [
   ["NABIL", "Nabil Bank Limited", "Commercial Banks"], ["EBL", "Everest Bank Limited", "Commercial Banks"], ["HEI", "Himalayan Everest Insurance Limited", "Non Life Insurance"],
@@ -68,6 +68,13 @@ test("news marks become links however the text is split", () => {
     assert.equal(a.used.length + b.used.length, 3);
   }
   assert.equal(linkMarks("ends with [n", news, true).text, "ends with [n");
+  // 26 Dec 2026, live: the lighter model puts the date inside the mark, and the source was lost.
+  const dated = "Deposits rose [n1, 25 Dec]. Bonds [23 Dec, n2]; both [n1; n2 | 20 Dec]. [news](/c/NABIL) [n9, 1 Dec]";
+  const linked = "Deposits rose (25 Dec) ([source](https://a.example/1)). Bonds [23 Dec, n2]; both (20 Dec) ([source](https://a.example/1)) ([source](https://b.example/2)). [news](/c/NABIL) (1 Dec)";
+  for (let cut = 0; cut <= dated.length; cut++) {
+    const a = linkMarks(dated.slice(0, cut), news), b = linkMarks(a.rest + dated.slice(cut), news, true);
+    assert.equal(a.text + b.text, linked, `cut at ${cut}`);
+  }
 });
 
 test("figures that are not in the data are caught; rounding, lakh and crore are not", () => {
@@ -125,6 +132,19 @@ test("failures move on at once, and with nobody left it says whether a limit was
   const twice = stage({ a: { after: 1, ends: "failed" } });
   await firstToSpeak(["a", "a"], twice.ask, twice.write, never, 5000);
   assert.deepEqual(twice.asked, ["a", "a"]);
+});
+
+test("models that just failed are asked last, and get another chance later", () => {
+  const failed = new Map([["a", 1000], ["b", 5000]]);
+  assert.deepEqual(freshFirst(["a", "b", "c"], failed, 10_000, 6000), ["c", "a", "b"]);
+  assert.deepEqual(freshFirst(["a", "b", "c"], failed, 10_000, 12_000), ["a", "c", "b"]);
+  assert.deepEqual(freshFirst(["a", "b"], new Map(), 10_000), ["a", "b"]);
+});
+
+test("the language to answer in follows the question", () => {
+  for (const q of ["NTC kasto cha? Arko mahina kati pugcha?", "bank ko share kinne ho?", "Chilime ra Butwal Power ma kun ramro?", "aaja bazar kina ghatyo"]) assert.match(answerIn(q), /Latin letters/, q);
+  assert.match(answerIn("मेरो सेयर कस्तो छ"), /Devanagari/);
+  for (const q of ["Is Nabil Bank stronger than Everest Bank right now, and why?", "How is Mero Microfinance doing?", "Any news that matters this week?", "What is the 20 day MA of NTC?", "Can I use Mero Share for this?"]) assert.equal(answerIn(q), "the language of the question", q);
 });
 
 test("a refused key ends it, and Stop stops everyone", async () => {
