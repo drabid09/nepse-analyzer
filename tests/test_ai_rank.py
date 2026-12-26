@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -120,9 +122,9 @@ def job_db(**changes) -> JobDB:
     tables = {
         "market_daily": [{"date": "2026-11-27", "is_final": True}], "ai_ranks": [],
         "signals": [{"company_id": c, "date": "2026-11-27", "data_ok": c != 7} for c in frames["close"]],
-        "sectors": [{"id": 1, "name": "Banks"}, {"id": 2, "name": "Hydro"}], "indices": [{"id": 58, "code": "NEPSE"}],
+        "sectors": [{"id": 1, "name": "Banks"}, {"id": 2, "name": "Hydro"}],
         "companies": [{"id": c, "symbol": f"S{c}", "sector_id": 1 + c % 2, "instrument_type": "Equity", "is_tradable": True} for c in frames["close"]],
-        "index_daily": [{"index_id": 58, "date": str(d.date()), "close": v, "is_final": True} for d, v in index.items()],
+        "index_daily": [{"index_id": ai_rank.NEPSE_INDEX_ID, "date": str(d.date()), "close": v, "is_final": True} for d, v in index.items()],
     } | changes
     return JobDB(tables, {"ai_series": series, "score_ai_ranks": 12})
 
@@ -160,6 +162,15 @@ def test_no_calls_or_too_few_companies_is_an_error_and_writes_nothing(monkeypatc
     with pytest.raises(JobError, match="only 10 companies"):
         run_job(monkeypatch, few)
     assert db.written == few.written == [] and few.log[-1]["status"] == "failed"
+
+
+def test_the_index_is_the_one_the_database_file_calls_nepse_index_and_must_have_closes(monkeypatch):
+    seed = (Path(__file__).parent.parent / "supabase/migrations/20261121000300_seed_sectors_indices.sql").read_text()
+    assert re.search(rf"\({ai_rank.NEPSE_INDEX_ID}, 'nepse', +'NEPSE Index'", seed)
+    db = job_db(index_daily=[])
+    with pytest.raises(JobError, match="no NEPSE Index closes"):
+        run_job(monkeypatch, db)
+    assert db.written == []
 
 
 def test_before_the_migration_the_job_says_what_to_run_and_does_not_fail(monkeypatch, capsys):

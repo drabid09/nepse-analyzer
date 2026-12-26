@@ -8,6 +8,7 @@ Needs PG_ADMIN_DSN, a connection string for a superuser on a disposable server
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,17 @@ def test_every_table_has_row_level_security(conn):
         select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity""").fetchall()
     assert missing == []
+
+
+def test_every_job_may_record_its_runs(conn):
+    """A name the database refuses leaves the job running but "not run yet" on the Data health page."""
+    code = "\n".join(p.read_text() for p in (REPO / "scripts").rglob("*.py"))
+    page = (REPO / "web/app/health/page.tsx").read_text()
+    jobs = set(re.findall(r'JobRun\(db, "([a-z_]+)"', code)) | set(re.findall(r'^  ([a-z_]+): \["', page, re.M))
+    assert {"ai_rank", "eod", "timer"} <= jobs
+    with conn.transaction(force_rollback=True):
+        for job in sorted(jobs):
+            conn.execute("insert into job_runs (job, status, runner) values (%s, 'ok', 'test')", (job,))
 
 
 def test_adjustments_multiply_through_earlier_prices(conn):
