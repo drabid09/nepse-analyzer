@@ -1,6 +1,7 @@
 """End-of-day fallback: Sharesansar's "today share price" page (Phase 0 decision 3).
 
-Used only when NEPSE's own lists cannot be read. One request per day.
+Used when NEPSE's own lists cannot be read, and by the daily analytics to compare
+closes: one request per run until the day's page is out, a handful a day at most.
 Phase 0 found robots.txt allows all paths and the terms say nothing about
 automated access; the page is server-rendered HTML with a table whose headers
 were, on 23 Nov 2026:
@@ -24,7 +25,7 @@ import httpx
 from common import JobError, num, whole
 
 URL = "https://www.sharesansar.com/today-share-price"
-USER_AGENT = "nepse-analyzer/1.0 (+https://github.com/drabid09/nepse-analyzer; end-of-day fallback, one request a day)"
+USER_AGENT = "nepse-analyzer/1.0 (+https://github.com/drabid09/nepse-analyzer; end-of-day price check, a few requests a day)"
 REQUIRED = {"Symbol", "Open", "High", "Low", "Close", "Vol", "Prev. Close", "Turnover"}
 
 

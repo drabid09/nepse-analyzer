@@ -147,7 +147,7 @@ export default function GuidePage() {
           <li><b className="text-ink">Strongest buy calls.</b> The ten highest scores from the last close. The blue box above the list says
             how much buy calls have been worth in the past; read it once.</li>
           <li><b className="text-ink">Top gainers and Top losers.</b> The biggest moves of the day, shares only. <L>data check failed</L> under a
-            price means the day&apos;s own checks found it doubtful (for example a move beyond NEPSE&apos;s 10% daily limit): that company
+            price means the day&apos;s own checks found it doubtful (for example a move beyond NEPSE&apos;s 15% daily limit): that company
             gets no call until it is resolved.</li>
         </Steps>
       </Section>
@@ -309,7 +309,8 @@ export default function GuidePage() {
         <dl className="text-[15px]">
           <Item term="11:00 to 15:00">Prices about every 5 minutes. Open pages refresh themselves every minute.</Item>
           <Item term="About 15:20">Final closing prices, the floorsheet and all indices.</Item>
-          <Item term="About 15:50">New calls and price ranges, after the day&apos;s data passes its checks (every close is compared with Sharesansar).</Item>
+          <Item term="About 15:50">New calls and price ranges, after the day&apos;s data passes its checks.</Item>
+          <Item term="Later that day">Closes are compared with Sharesansar once it has published the day. The Data health page shows the result.</Item>
           <Item term="Saturday">The track record is recomputed.</Item>
           <Item term="If something is late">A banner says so on every page and {BUILDER} is emailed. Nothing old is shown as if it were current.</Item>
         </dl>
